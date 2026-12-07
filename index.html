@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB" data-vc-theme-default="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,7 +13,8 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="vici/dist/vici.min.css">
   <link rel="stylesheet" href="css/app.css">
-  <script src="js/theme.js"></script>
+  <!-- Vici's theme, before the page is drawn: the visitor's choice, else light, for projectors in lit rooms. -->
+  <script src="vici/dist/vici-theme.js"></script>
   <script src="vici/dist/vici.js" defer></script>
   <script src="data/world.js" defer></script>
   <script src="data/scenarios.js" defer></script>
@@ -21,224 +22,252 @@
   <script src="data/sim_runs.js" defer></script>
   <script type="module" src="js/main.js"></script>
 </head>
-<body class="app-shell">
-  <a class="vc-skip-link" href="#story">Skip to the step</a>
+<body class="vc-screen">
+  <a class="vc-skip-link" href="#main">Skip to the step</a>
 
-  <header class="app-header">
-    <div class="brand">
-      <span class="vc-cell vc-cell--lilac" aria-hidden="true"><span class="vc-icon vc-icon--search"></span></span>
-      <span class="brand-name">Rebate Hunter</span>
-    </div>
-
-    <div class="header-actions">
+  <!-- The band: the name with the card's icon, SIMULATION or LIVE, the run's five steps, How it works and the theme. -->
+  <header class="vc-header">
+    <div class="vc-header__inner">
+      <span class="vc-header__brand"><span class="vc-icon vc-icon--search" aria-hidden="true"></span>Rebate Hunter</span>
       <span class="vc-tooltip-anchor">
-        <span class="vc-tag vc-tag--lg mode-tag" id="mode-tag" data-mode="simulation" tabindex="0" aria-describedby="tip-mode"><span id="mode-text">SIMULATION</span></span>
-        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-mode">A replay of the agent's run: the company's records and the rebate engine answer for real, the agent's words and web sources are written for the replay, and no model is called. Start agent offers a live run.</span>
+        <span class="vc-tag vc-tag--lg" id="mode-tag" data-mode="simulation" tabindex="0" aria-describedby="tip-mode"><span id="mode-text">SIMULATION</span></span>
+        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-mode">A replay of the agent's run: the company's records and the rebate engine answer for real, the agent's words and web sources are written for the replay, and no model is called.</span>
       </span>
-      <button type="button" class="vc-button vc-button--secondary" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"></span>How it works</button>
-      <span class="vc-tooltip-anchor">
-        <button type="button" class="vc-icon-button" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
-        <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dark or light theme</span>
-      </span>
-    </div>
-
-    <div class="kpis" role="group" aria-label="Key figures">
-      <div class="kpi vc-stat" data-vc-kpi="Rebate at stake" data-tone="affected">
-        <p class="vc-stat__label">Rebate at stake</p>
-        <p class="vc-stat__value kpi-value">€2.14M</p>
-        <p class="vc-stat__note kpi-note">lost if nobody claims</p>
-      </div>
-      <div class="kpi vc-stat" data-vc-kpi="Claim deadline" data-tone="at_risk">
-        <p class="vc-stat__label">Claim deadline</p>
-        <p class="vc-stat__value kpi-value">31 days</p>
-        <p class="vc-stat__note kpi-note">Cisco's claim for the closed year</p>
-      </div>
-      <div class="kpi vc-stat" data-vc-kpi="Detection → decision">
-        <p class="vc-stat__label">Detection → decision</p>
-        <p class="vc-stat__value kpi-value vc-tabular">0:00</p>
-        <p class="vc-stat__note kpi-note">starts with the tip</p>
-      </div>
-      <div class="kpi vc-stat" data-vc-kpi="Session cost">
-        <p class="vc-stat__label">Session cost</p>
-        <p class="vc-stat__value kpi-value">≈&nbsp;€0.14</p>
-        <p class="vc-stat__note kpi-note">estimated for a live run</p>
+      <ol class="vc-stepper" id="steps" aria-label="The run">
+        <li class="vc-step vc-step--current" data-step="spot"><button type="button" class="vc-step__button" aria-current="step"><span class="vc-step__marker">1</span><span class="vc-step__label">Spot</span></button></li>
+        <li class="vc-step" data-step="check"><button type="button" class="vc-step__button"><span class="vc-step__marker">2</span><span class="vc-step__label">Check</span></button></li>
+        <li class="vc-step" data-step="calculate"><button type="button" class="vc-step__button"><span class="vc-step__marker">3</span><span class="vc-step__label">Calculate</span></button></li>
+        <li class="vc-step" data-step="propose"><button type="button" class="vc-step__button"><span class="vc-step__marker">4</span><span class="vc-step__label">Propose</span></button></li>
+        <li class="vc-step" data-step="prepare"><button type="button" class="vc-step__button"><span class="vc-step__marker">5</span><span class="vc-step__label">Prepare</span></button></li>
+      </ol>
+      <div class="vc-header__actions">
+        <button type="button" class="vc-button vc-button--secondary vc-button--sm" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"></span>How it works</button>
+        <span class="vc-tooltip-anchor">
+          <button type="button" class="vc-icon-button" data-vc-theme-toggle aria-labelledby="tip-theme"><span class="vc-icon vc-icon--moon vc-when-light" aria-hidden="true"></span><span class="vc-icon vc-icon--sun vc-when-dark" aria-hidden="true"></span></button>
+          <span class="vc-tooltip vc-tooltip--bottom" role="tooltip" id="tip-theme">Dark or light theme</span>
+        </span>
       </div>
     </div>
   </header>
 
-  <div class="intro">
-    <p class="intro-text">An AI agent finds supplier rebates a fictional company earned but never claimed, and sends nothing without your approval.</p>
-    <p class="vc-byline">
-      <span class="vc-byline__label">Built by</span>
-      <a class="vc-byline__person" href="https://www.linkedin.com/in/victorpflueger" rel="author noopener" target="_blank">
-        <span class="vc-avatar vc-avatar--xs"><img src="vici/assets/brand/portrait-96.jpg" alt="" width="96" height="96"></span>
-        <span class="vc-byline__name">Victor Pflüger</span>
-        <img class="vc-platform-mark" src="vici/assets/marks/linkedin.png" alt="" width="840" height="779">
-        <span class="vc-visually-hidden"> on LinkedIn (opens in a new tab)</span>
-      </a>
-      <span class="vc-tooltip-anchor">
-        <a class="vc-byline__icon" href="https://victorpflueger.github.io/VIP/index.html" rel="author noopener" target="_blank" aria-label="Victor Pflüger's website (opens in a new tab)"><span class="vc-icon vc-icon--globe-hex" aria-hidden="true"></span></a>
-        <span class="vc-tooltip vc-tooltip--bottom" aria-hidden="true">Website</span>
-      </span>
-    </p>
-  </div>
-
-  <nav class="talk-track" aria-label="Talk track">
-    <button type="button" class="vc-button vc-button--secondary play" id="play" data-state="play"><span class="vc-icon vc-icon--play" aria-hidden="true"></span><span id="play-text">Play</span></button>
-    <ol class="vc-stepper steps" id="steps">
-      <li class="vc-step" data-step="spot"><button type="button" class="vc-step__button"><span class="vc-step__marker" aria-hidden="true">1</span><span class="vc-step__label">Spot<span class="vc-step__hint">the tip</span></span></button></li>
-      <li class="vc-step" data-step="check"><button type="button" class="vc-step__button"><span class="vc-step__marker" aria-hidden="true">2</span><span class="vc-step__label">Check<span class="vc-step__hint">who belongs</span></span></button></li>
-      <li class="vc-step" data-step="calculate"><button type="button" class="vc-step__button"><span class="vc-step__marker" aria-hidden="true">3</span><span class="vc-step__label">Calculate<span class="vc-step__hint">what is owed</span></span></button></li>
-      <li class="vc-step" data-step="propose"><button type="button" class="vc-step__button"><span class="vc-step__marker" aria-hidden="true">4</span><span class="vc-step__label">Propose<span class="vc-step__hint">your decision</span></span></button></li>
-      <li class="vc-step" data-step="prepare"><button type="button" class="vc-step__button"><span class="vc-step__marker" aria-hidden="true">5</span><span class="vc-step__label">Prepare<span class="vc-step__hint">the drafts</span></span></button></li>
-    </ol>
-    <div class="scenario">
-      <button type="button" class="vc-button vc-button--ghost scenario-button" id="scenario-button" aria-haspopup="menu" aria-expanded="false" aria-controls="scenario-menu"><span class="vc-visually-hidden">Case: </span><span id="scenario-name">Cisco acquisitions</span><span class="vc-icon vc-icon--chevron-down" aria-hidden="true"></span></button>
-      <div class="vc-menu scenario-menu" id="scenario-menu" role="menu" aria-labelledby="scenario-button" hidden></div>
-    </div>
-    <button type="button" class="vc-button vc-button--secondary start" id="start" data-vc-live><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>Start agent</button>
-    <span class="vc-tag vc-tag--feature ai-notice"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>You are interacting with an AI system</span>
-  </nav>
-
-  <p class="vc-visually-hidden" id="announce" aria-live="polite"></p>
-
-  <main class="workspace">
-    <section class="stage" aria-labelledby="stage-title">
-      <h2 class="stage-title" id="stage-title">What the year-end report counted for Cisco</h2>
-      <div class="stage-body" id="stage-body"></div>
-    </section>
-
-    <section class="story" id="story" aria-labelledby="story-title" tabindex="-1">
-      <h2 class="story-title" id="story-title" tabindex="-1">Cisco acquisitions invoiced on separate accounts</h2>
-      <p class="story-lead" id="story-lead"></p>
-      <div class="story-card" id="story-card"></div>
-      <p class="story-working" id="story-working" hidden><span class="vc-spinner vc-spinner--sm" aria-hidden="true"></span><span id="story-working-text"></span></p>
-      <figure class="agent" id="agent" hidden>
-        <figcaption><span class="vc-tag vc-tag--feature"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>Agent</span><span class="agent-note" id="agent-note">replayed, not live</span></figcaption>
-        <div class="agent-words" id="agent-words"></div>
-      </figure>
-      <details class="log" id="log" hidden><summary id="log-summary">Decision log</summary><ol id="log-list"></ol></details>
-      <!-- The request for interaction, right under what just happened: what happens next or what to do,
-           in words, with its one action. While Play reads a step, its foot fills (--fill). -->
-      <div class="story-foot">
-        <div class="move" id="move" data-tone="working" role="group" aria-label="What to do next">
-          <p class="move-text" id="move-text"><strong>Starting.</strong> The agent reads the tip.</p>
-          <span class="move-note" id="move-note" aria-hidden="true"></span>
-          <div class="move-actions" id="move-actions"></div>
-          <span class="move-fill" id="move-fill" aria-hidden="true" hidden></span>
+  <main class="vc-screen__main" id="main" tabindex="-1">
+    <!-- The claim of the step on screen, with its figure under the highlighter, and the four key figures. -->
+    <section class="vc-screen__head" aria-label="This step">
+      <div class="head-text">
+        <h1 class="vc-claim" id="claim" tabindex="-1">The year-end report counted <mark>€32.3M</mark> and filed no claim.</h1>
+        <p>An AI agent finds rebates a fictional company never claimed. You decide.</p>
+        <p class="relation" id="relation" data-vc-relation>Left, what the company's records show; right, what the agent did with them.</p>
+        <div class="head-actions">
+          <div class="case-pick">
+            <button type="button" class="vc-button vc-button--secondary vc-button--sm" id="case-button" aria-haspopup="menu" aria-expanded="false" aria-controls="case-menu"><span class="vc-visually-hidden">Case: </span><span id="case-name">Cisco acquisitions</span><span class="vc-icon vc-icon--chevron-down" aria-hidden="true"></span></button>
+            <div class="vc-menu case-menu" id="case-menu" role="menu" aria-labelledby="case-button" hidden></div>
+          </div>
+          <button type="button" class="vc-button vc-button--secondary vc-button--sm" id="run-live" data-vc-live><span class="vc-icon vc-icon--zap" aria-hidden="true"></span>Run it live</button>
+          <span class="vc-tag vc-tag--feature"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>You are interacting with an AI system</span>
+        </div>
+      </div>
+      <div class="vc-figures" role="group" aria-label="Key figures">
+        <div class="vc-stat" id="kpi-stake" data-vc-kpi="Rebate at stake">
+          <p class="vc-stat__label">Rebate at stake</p>
+          <p class="vc-stat__value">€2.14M</p>
+          <p class="vc-stat__note">lost if nobody claims</p>
+        </div>
+        <div class="vc-stat" id="kpi-deadline" data-vc-kpi="Claim deadline">
+          <p class="vc-stat__label">Claim deadline</p>
+          <p class="vc-stat__value">31<span class="vc-stat__unit">days</span></p>
+          <p class="vc-stat__note">for the closed year</p>
+        </div>
+        <div class="vc-stat" id="kpi-clock" data-vc-kpi="Detection to decision">
+          <p class="vc-stat__label">Detection to decision</p>
+          <p class="vc-stat__value vc-tabular">0:00</p>
+          <p class="vc-stat__note">starts with the tip</p>
+        </div>
+        <div class="vc-stat" id="kpi-cost" data-vc-kpi="Session cost">
+          <p class="vc-stat__label" id="kpi-cost-label">A live run would cost</p>
+          <p class="vc-stat__value">≈&nbsp;€0.14</p>
+          <p class="vc-stat__note" id="kpi-cost-note">this replay: €0</p>
         </div>
       </div>
     </section>
+
+    <!-- Two exhibits per step: on the left what the records show (the threshold race, who belongs, the options),
+         on the right what the agent did (the tip, its check, the engine's count, its drafts) and its own words. -->
+    <div class="vc-screen__body" role="region" aria-label="Exhibits">
+      <section class="panel" data-vc-panel aria-labelledby="stage-no">
+        <p class="vc-panel-label">What the records show</p>
+        <figure class="vc-exhibit stage">
+          <figcaption><span class="vc-exhibit__no" id="stage-no">Exhibit 1.1</span><span id="stage-title">What the year-end report counted for Cisco</span></figcaption>
+          <div class="stage-body" id="stage-body"></div>
+          <p class="vc-exhibit__source" id="stage-source">Source: the year-end report on the fictional company's purchases, against the agreement's tiers.</p>
+        </figure>
+      </section>
+      <section class="panel" data-vc-panel aria-labelledby="story-no">
+        <p class="vc-panel-label">What the agent does</p>
+        <figure class="vc-exhibit story" id="story">
+          <figcaption><span class="vc-exhibit__no" id="story-no">Exhibit 1.2</span><span id="story-title">The tip: Cisco acquisitions invoiced on separate accounts</span></figcaption>
+          <p class="story-lead" id="lead">A tip, not yet a fact. Cisco's agreement pays 2&nbsp;% on the whole year's purchases once they reach €50M, and the year-end report counts only the accounts linked to it: it counted €32.3M for the closed year and filed no claim.</p>
+          <div class="story-card" id="story-card"></div>
+          <p class="story-working" id="story-working" hidden><span class="vc-spinner vc-spinner--sm" aria-hidden="true"></span><span id="story-working-text"></span></p>
+          <div class="vc-callout vc-callout--ai agent" id="agent" hidden>
+            <span class="vc-callout__cell" aria-hidden="true"><span class="vc-icon vc-icon--sparkle"></span></span>
+            <div class="vc-callout__body">
+              <p class="vc-callout__title">The agent <span class="agent-note" id="agent-note">replayed, not live</span></p>
+              <div class="agent-words" id="agent-words" data-vc-verbatim></div>
+            </div>
+          </div>
+          <details class="log" id="log" hidden><summary id="log-summary">Decision log</summary><ol id="log-list"></ol></details>
+          <p class="vc-exhibit__source" id="story-source">Source: the tip, written for the simulation; nothing in it is checked yet.</p>
+        </figure>
+      </section>
+    </div>
+
+    <!-- The decision bar: what to do next in words, and the one primary action. Nothing moves on by itself. -->
+    <div class="vc-turn" role="region" aria-label="Your turn" id="move" data-tone="move">
+      <p class="vc-turn__text"><strong class="vc-turn__title" id="move-title">Your turn</strong><span id="move-text">The agent reads the tip.</span></p>
+      <div class="move-actions" id="move-actions"></div>
+    </div>
+    <p class="vc-visually-hidden" id="announce" aria-live="polite"></p>
+
+    <!-- Run it live: Vici's live-run dialog. The key stays in one variable of js/keystore.js, in this tab's memory. -->
+    <dialog class="vc-dialog vc-live" id="live" aria-labelledby="live-title">
+      <header class="vc-dialog__header">
+        <h2 class="vc-dialog__title" id="live-title">Run it live</h2>
+        <button type="button" class="vc-icon-button" data-vc-close aria-label="Close"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
+      </header>
+      <div class="vc-dialog__body vc-live__body">
+        <p class="live-intro">Claude takes the same five steps on this case with web search, on your own Anthropic key. Nothing is sent without your approval.</p>
+        <section class="vc-live__part vc-live__key">
+          <label class="vc-label" for="live-key">Your Anthropic API (application programming interface) key</label>
+          <div class="vc-live__key-row">
+            <input class="vc-input" id="live-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" placeholder="sk-ant-…" aria-describedby="live-key-note live-key-error">
+            <button type="button" class="vc-icon-button" id="live-key-show" aria-controls="live-key" aria-pressed="false" aria-label="Show key"><span class="vc-icon vc-icon--eye" aria-hidden="true"></span></button>
+          </div>
+          <p class="vc-help" id="live-key-note">It stays in this tab's memory, goes only to api.anthropic.com and is gone when you close or reload the tab. <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Get a key</a></p>
+          <p class="vc-help key-error" id="live-key-error" role="alert" hidden></p>
+          <p class="vc-live__current" id="live-current" hidden>Key in memory: <span class="vc-live__masked" id="live-masked"></span> <button type="button" class="vc-button vc-button--ghost vc-button--sm vc-live__forget" id="live-forget">Forget key</button></p>
+        </section>
+        <fieldset class="vc-live__part vc-live__setting">
+          <legend class="vc-label">Model</legend>
+          <div class="vc-segmented" role="radiogroup" aria-label="Model" id="live-models">
+            <label><input type="radio" name="live-model" value="claude-haiku-5-5"><span>Haiku 5.5</span></label>
+            <label><input type="radio" name="live-model" value="claude-sonnet-5-5" checked><span>Sonnet 5.5</span></label>
+            <label><input type="radio" name="live-model" value="claude-opus-5-5"><span>Opus 5.5</span></label>
+          </div>
+          <p class="vc-help">Sonnet 5.5 suits the demo. Haiku 5.5 is the cheapest; Opus 5.5 reasons deepest and costs about twice as much.</p>
+        </fieldset>
+        <div class="vc-live__part vc-live__cap">
+          <label class="vc-label" for="live-cap">Budget cap for this run</label>
+          <div class="vc-slider-field">
+            <input class="vc-slider" id="live-cap" type="range" min="0.5" max="3" step="0.5" value="3">
+            <output for="live-cap" id="live-cap-value">€3.00</output>
+          </div>
+          <p class="vc-help">The run stops at this cost or at 40 model calls, whichever comes first.</p>
+        </div>
+        <label class="vc-checkbox vc-live__ack"><input type="checkbox" id="live-ack"> I understand the live run sends this fictional case to Anthropic on my key and may cost up to the cap.</label>
+        <p class="vc-live__estimate" id="live-estimate" aria-live="polite">Estimate for this case with <span data-fig="model">Sonnet 5.5</span>: about <strong data-fig="estimate">€0.14</strong>.</p>
+      </div>
+      <footer class="vc-dialog__footer vc-live__footer">
+        <span class="vc-tag vc-tag--feature"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>You are interacting with an AI system</span>
+        <button type="button" class="vc-button vc-live__start" id="live-start" data-vc-live disabled>Start the live run</button>
+      </footer>
+    </dialog>
+
+    <!-- How it works: Vici's guide. vici.js builds the chapter rail and opens it once per browser tab;
+         ?guide=0 keeps it closed, ?guide=present opens the talk track. Every figure in it is the engine's
+         for the Cisco case: js/main.js writes them again from the run on screen, and tests/docs.mjs checks
+         that the ones written here are equal. -->
+    <dialog class="vc-dialog vc-guide" id="guide" aria-labelledby="guide-title" data-vc-guide data-vc-guide-auto data-vc-guide-count="{n} of {total}" data-vc-guide-rail="Chapters">
+      <header class="vc-dialog__header">
+        <h2 class="vc-dialog__title" id="guide-title">How the prototype works</h2>
+        <button type="button" class="vc-icon-button" data-vc-close aria-label="Close"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
+      </header>
+      <div class="vc-guide__chapters">
+        <section class="vc-guide__chapter" data-vc-chapter="what" data-vc-nav="What it does">
+          <h3>Finds <mark data-fig="stake">€2.14M</mark> in rebates nobody claimed</h3>
+          <p class="vc-guide__lead">Suppliers pay a rebate once a year's purchases pass a threshold, but an acquired company that bills on its own account is never counted. The agent finds that, works out what is owed and by when, and you decide.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
+            <caption>The case it opens on</caption>
+            <tbody>
+              <tr><th scope="row">The tip</th><td>Meraki and Acacia, both owned by Cisco, bill on their own accounts and never count towards Cisco's rebate</td></tr>
+              <tr><th scope="row">The agreement</th><td>2&nbsp;% of the year's purchases once they reach <span data-fig="threshold">€50M</span></td></tr>
+              <tr><th scope="row">What the agent finds</th><td><span data-fig="stake">€2.14M</span> at stake; the first claim lapses in <span data-fig="deadline">31 days</span></td></tr>
+              <tr><th scope="row">Its proposal</th><td>Option <span data-fig="rec-letter">A</span> for <span data-fig="rec-cost">€17,100</span> claims all of it, once you approve</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="how" data-vc-nav="How it works">
+          <h3>Five steps and the four figures they move</h3>
+          <p class="vc-guide__lead">The agent checks the tip, an engine counts what is owed, and the agent proposes three costed options and drafts what you approve. The four figures at the top right say what that is worth.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact guide-figures">
+            <caption>Key figures</caption>
+            <thead><tr><th scope="col">Figure</th><th scope="col">What it measures</th><th scope="col" class="vc-num">Cisco case</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rebate at stake</th><td>What the company loses if nobody claims, then what is left once you approve an option</td><td class="vc-num"><span data-fig="stake">€2.14M</span>, then <span data-fig="rec-left">€0</span></td></tr>
+              <tr><th scope="row">Claim deadline</th><td>Days until the first claim lapses and the money is gone</td><td class="vc-num" data-fig="deadline">31 days</td></tr>
+              <tr><th scope="row">Detection to decision</th><td>Time from the tip on screen to your approval, measured on this page</td><td class="vc-num"><span data-fig="decision-min">4 min</span> on the talk track</td></tr>
+              <tr><th scope="row">Session cost</th><td>Model fees: what a live run would cost (this replay: €0), measured in a live run</td><td class="vc-num">≈&nbsp;<span data-fig="lead-estimate">€0.14</span></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="real" data-vc-nav="What is real">
+          <h3>The company is fictional, the supplier groups are real</h3>
+          <p class="vc-guide__lead">The company, its accounts, purchases and agreements are invented; Cisco, Microsoft and the other groups, their acquisitions and the dates are public facts. An engine computes every euro and day.</p>
+          <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
+            <caption>Where everything comes from</caption>
+            <tbody>
+              <tr><th scope="row">Fictional</th><td>The company: 3 sites, 161 supplier accounts, 1,320 orders and 8 rebate agreements, in 6 cases</td></tr>
+              <tr><th scope="row">Real</th><td>The supplier groups and their acquisitions, the engine's arithmetic and, with your key, Claude itself</td></tr>
+              <tr><th scope="row">Written for the replay</th><td>The agent's words and its web sources, marked as representative</td></tr>
+              <tr><th scope="row">Nothing is sent</th><td>Claims and changes stay drafts until you approve them, and even then go nowhere</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section class="vc-guide__chapter" data-vc-chapter="present" data-vc-nav="How to present">
+          <h3>Show it in five minutes</h3>
+          <p class="vc-guide__lead">Five steps, five minutes in all; Next in the bar, a step in the band or the arrow keys move on.</p>
+          <ol class="vc-guide__path">
+            <li><strong>Spot. Point at the four figures.</strong> <span class="vc-guide__say">“<span data-fig="stake">€2.14M</span> in rebates at stake, and the first claim lapses in <span data-fig="deadline">31 days</span>.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Check. Press Next: Check.</strong> <span class="vc-guide__say">“The tip names two acquired companies. The register finds a third, <span data-fig="found">Splunk</span>.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Calculate. The first count was wrong.</strong> <span class="vc-guide__say">“With the two from the tip, Cisco reaches <span data-fig="first-spend">€48M</span>, short of <span data-fig="threshold">€50M</span>: <span data-fig="first-stake">€0</span>. With Splunk, <span data-fig="spend">€52.4M</span>: <span data-fig="owed">€1.05M</span> owed for the closed year, <span data-fig="stake">€2.14M</span> with this year's.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Propose. Press Approve option <span data-fig="rec-letter">A</span>.</strong> <span class="vc-guide__say">“For <span data-fig="rec-cost">€17,100</span> we claim all of it. A person decides, in about <span data-fig="decision-min">4 min</span>.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Prepare. Press Next: Prepare, then Approve both.</strong> <span class="vc-guide__say">“Two drafts wait for a person; nothing is sent. Live, this costs about <span data-fig="lead-estimate">€0.14</span>.”</span> <span class="vc-guide__time">1 min</span></li>
+          </ol>
+        </section>
+      </div>
+      <footer class="vc-dialog__footer vc-guide__footer">
+        <span class="vc-guide__count"></span>
+        <button type="button" class="vc-button vc-button--ghost" data-vc-guide-back><span class="vc-icon vc-icon--chevron-left" aria-hidden="true"></span>Back</button>
+        <button type="button" class="vc-button" data-vc-guide-next data-vc-guide-done="Start">Next<span class="vc-icon vc-icon--chevron-right" aria-hidden="true"></span></button>
+      </footer>
+    </dialog>
   </main>
 
-  <!-- How it works: Vici's guide. vici.js builds the chapter rail and opens it once per browser tab;
-       ?guide=0 keeps it closed, ?guide=present opens the talk track. Every figure in it is the engine's
-       for the Cisco case: js/main.js writes them again from the run on screen, and tests/docs.mjs checks
-       that the ones written here are equal. -->
-  <dialog class="vc-dialog vc-guide" id="guide" aria-labelledby="guide-title" data-vc-guide data-vc-guide-auto data-vc-guide-count="{n} of {total}">
-    <header class="vc-dialog__header">
-      <h2 class="vc-dialog__title" id="guide-title">How the prototype works</h2>
-      <button type="button" class="vc-icon-button" data-vc-close aria-label="Close"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
-    </header>
-    <div class="vc-guide__chapters">
-      <section class="vc-guide__chapter" data-vc-chapter="what" data-vc-nav="What it does">
-        <h3>Finds rebates a company earned but never claimed</h3>
-        <p class="vc-guide__lead">Suppliers pay a rebate once a year's purchases pass a threshold. When an acquired company bills on its own account, nobody counts it. The agent finds that, works out what is owed and by when, and you decide.</p>
-        <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
-          <caption>The case it opens on</caption>
-          <tbody>
-            <tr><th scope="row">The tip</th><td>Meraki and Acacia, both owned by Cisco, bill on their own accounts and never count towards Cisco's rebate</td></tr>
-            <tr><th scope="row">The agreement</th><td>2&nbsp;% of the year's purchases once they reach <span data-fig="threshold">€50M</span></td></tr>
-            <tr><th scope="row">What the agent finds</th><td><span data-fig="stake">€2.14M</span> at stake; the first claim lapses in <span data-fig="deadline">31 days</span></td></tr>
-            <tr><th scope="row">Its proposal</th><td>Option <span data-fig="rec-letter">A</span> for <span data-fig="rec-cost">€17,100</span> claims all of it, once you approve</td></tr>
-          </tbody>
-        </table></div>
-      </section>
-      <section class="vc-guide__chapter" data-vc-chapter="how" data-vc-nav="How it works">
-        <h3>Five steps and the four figures they move</h3>
-        <p class="vc-guide__lead">The agent spots the tip, checks who belongs to the supplier group, lets an engine count what is owed, proposes three costed options and drafts what you approve. The four figures at the top say what that is worth.</p>
-        <div class="vc-table-wrap"><table class="vc-table vc-table--compact guide-figures">
-          <caption>The four figures</caption>
-          <thead><tr><th scope="col">Figure</th><th scope="col">What it measures</th><th scope="col" class="vc-num">Cisco case</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Rebate at stake</th><td>What the company loses if nobody claims, then what is left once you approve an option</td><td class="vc-num"><span data-fig="stake">€2.14M</span>, then <span data-fig="rec-left">€0</span></td></tr>
-            <tr><th scope="row">Claim deadline</th><td>Days until the first claim lapses and the money is gone</td><td class="vc-num" data-fig="deadline">31 days</td></tr>
-            <tr><th scope="row">Detection → decision</th><td>Time from the tip to your approval, measured on this page</td><td class="vc-num"><span data-fig="decision-min">4 min</span> on the talk track</td></tr>
-            <tr><th scope="row">Session cost</th><td>Model fees for the agent's run: estimated here, measured in a live run</td><td class="vc-num">≈&nbsp;<span data-fig="lead-estimate">€0.14</span></td></tr>
-          </tbody>
-        </table></div>
-      </section>
-      <section class="vc-guide__chapter" data-vc-chapter="real" data-vc-nav="What is real">
-        <h3>The company is fictional, the supplier groups are real</h3>
-        <p class="vc-guide__lead">GlobalCorp SE, its accounts, purchases and agreements are invented. Cisco, Microsoft and the other groups, their acquisitions and the dates are public facts. An engine computes every euro and day.</p>
-        <div class="vc-table-wrap"><table class="vc-table vc-table--compact">
-          <caption>Where everything comes from</caption>
-          <tbody>
-            <tr><th scope="row">Fictional</th><td>GlobalCorp SE: 3 sites, 161 supplier accounts, 1,320 orders and 8 rebate agreements, in 6 cases</td></tr>
-            <tr><th scope="row">Real</th><td>The supplier groups and their acquisitions, the engine's arithmetic and, with your key, Claude itself</td></tr>
-            <tr><th scope="row">Written for the replay</th><td>The agent's words and its web sources, marked as representative</td></tr>
-            <tr><th scope="row">Nothing is sent</th><td>Claims and changes stay drafts until you approve them, and even then go nowhere</td></tr>
-          </tbody>
-        </table></div>
-      </section>
-      <section class="vc-guide__chapter" data-vc-chapter="present" data-vc-nav="How to present">
-        <h3>Show it in five minutes</h3>
-        <p class="vc-guide__lead">It plays by itself and stops where you act; Space pauses while you talk.</p>
-        <ol class="vc-guide__path">
-          <li><strong>Spot. It starts by itself; point at the four figures.</strong> <span class="vc-guide__say">“<span data-fig="stake">€2.14M</span> in rebates at stake, and the first claim lapses in <span data-fig="deadline">31 days</span>.”</span> <span class="vc-guide__time">1 min</span></li>
-          <li><strong>Check. Who really belongs to Cisco?</strong> <span class="vc-guide__say">“The tip names two acquired companies. The register finds a third, <span data-fig="found">Splunk</span>.”</span> <span class="vc-guide__time">1 min</span></li>
-          <li><strong>Calculate. The first count was wrong.</strong> <span class="vc-guide__say">“With the two from the tip, Cisco reaches <span data-fig="first-spend">€48M</span>, short of <span data-fig="threshold">€50M</span>: <span data-fig="first-stake">€0</span>. With Splunk, <span data-fig="spend">€52.4M</span>: <span data-fig="owed">€1.05M</span> owed for the closed year, <span data-fig="stake">€2.14M</span> with this year's.”</span> <span class="vc-guide__time">1 min</span></li>
-          <li><strong>Propose. Press Approve option <span data-fig="rec-letter">A</span>.</strong> <span class="vc-guide__say">“For <span data-fig="rec-cost">€17,100</span> we claim all of it. A person decides, in about <span data-fig="decision-min">4 min</span>.”</span> <span class="vc-guide__time">1 min</span></li>
-          <li><strong>Prepare. Press Approve both.</strong> <span class="vc-guide__say">“Two drafts wait for a person; nothing is sent. Live, this costs about <span data-fig="lead-estimate">€0.14</span>.”</span> <span class="vc-guide__time">1 min</span></li>
-        </ol>
-      </section>
-    </div>
-    <footer class="vc-dialog__footer vc-guide__footer">
-      <span class="vc-guide__count"></span>
-      <button type="button" class="vc-button vc-button--ghost" data-vc-guide-back><span class="vc-icon vc-icon--chevron-left" aria-hidden="true"></span>Back</button>
-      <button type="button" class="vc-button" data-vc-guide-next data-vc-guide-done="Start">Next<span class="vc-icon vc-icon--chevron-right" aria-hidden="true"></span></button>
-    </footer>
-  </dialog>
+  <footer class="vc-screen__foot">
+    <p class="vc-byline">
+      <span class="vc-byline__label">Built by</span>
+      <a class="vc-byline__person" href="https://www.linkedin.com/in/victorpflueger" rel="author">
+        <span class="vc-avatar vc-avatar--xs"><img src="vici/assets/brand/portrait-96.jpg" alt="" width="96" height="96"></span>
+        <span class="vc-byline__name">Victor Pflüger</span>
+        <img class="vc-platform-mark" src="vici/assets/marks/linkedin.png" alt="" width="840" height="779">
+        <span class="vc-visually-hidden"> on LinkedIn</span>
+      </a>
+      <span class="vc-tooltip-anchor">
+        <a class="vc-byline__icon" href="https://victorpflueger.github.io/VIP/index.html" rel="author" aria-label="Victor Pflüger's website"><span class="vc-icon vc-icon--globe" aria-hidden="true"></span></a>
+        <span class="vc-tooltip" aria-hidden="true">Website</span>
+      </span>
+    </p>
+    <span>Fictional company, real supplier groups; the agent's run is replayed unless you run it live</span>
+  </footer>
 
-  <!-- Start agent: the free simulation first, or a live run on the visitor's own key. js/live.js loads the
-       agent only when a live run starts. -->
-  <dialog class="vc-dialog start-dialog" id="start-dialog" aria-labelledby="start-title">
-    <header class="vc-dialog__header">
-      <h2 class="vc-dialog__title" id="start-title">Start the agent</h2>
-      <button type="button" class="vc-icon-button" data-vc-close aria-label="Close"><span class="vc-icon vc-icon--close" aria-hidden="true"></span></button>
-    </header>
-    <div class="vc-dialog__body start-choices">
-      <section class="start-card" aria-labelledby="start-sim-title">
-        <h3 id="start-sim-title"><span class="vc-icon vc-icon--cube" aria-hidden="true"></span>Simulation</h3>
-        <p>A replay of the agent's run on the same data: the company's records and the engine answer for real. Free, no API key: the presenter's path.</p>
-        <button type="button" class="vc-button" id="start-sim"><span class="vc-icon vc-icon--play" aria-hidden="true"></span>Run the simulation</button>
-      </section>
-      <section class="start-card start-card--live" aria-labelledby="start-live-title">
-        <h3 id="start-live-title"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>Live run</h3>
-        <p>Claude <span data-fig="model">Sonnet 5.5</span> takes the same five steps with web search, on your own Anthropic API key, for about <span data-fig="estimate">€0.14</span>. The key stays in this tab and goes only to api.anthropic.com. A run stops at 40 model calls or €3, and nothing is sent without your approval.</p>
-        <form class="key-form" id="key-form" novalidate>
-          <label class="vc-label" for="key-input">Your API key</label>
-          <input class="vc-input" id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="key-error" data-1p-ignore data-lpignore="true" data-bwignore="true">
-          <p class="vc-help key-error" id="key-error" role="alert" hidden></p>
-          <div class="key-actions">
-            <button type="submit" class="vc-button vc-button--secondary" id="start-live" data-vc-live><span class="vc-icon vc-icon--key" aria-hidden="true"></span>Check key and start</button>
-            <span class="vc-tag vc-tag--feature ai-notice"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>You are interacting with an AI system</span>
-            <button type="button" class="vc-button vc-button--ghost" id="key-forget" hidden>Forget key</button>
-          </div>
-        </form>
-      </section>
-    </div>
-  </dialog>
-
-  <!-- Boot screen: removed by js/main.js once the case has played up to its decision. Opened from disk
+  <!-- Loading screen: removed by js/main.js once the case has played up to its decision. Opened from disk
        (file://), where browsers block program modules, it stays and says what to do. -->
   <div id="boot" class="boot" data-state="loading">
     <div class="boot-card">
-      <p class="boot-brand"><span class="vc-cell vc-cell--lilac vc-cell--xl" aria-hidden="true"><span class="vc-icon vc-icon--search"></span></span>Rebate Hunter</p>
+      <p class="boot-brand"><span class="vc-icon vc-icon--search vc-icon--xl" aria-hidden="true"></span>Rebate Hunter</p>
       <p class="boot-status" role="status"><span class="vc-spinner" aria-hidden="true"></span><span id="boot-status">Reading Cisco's agreement…</span></p>
       <p id="boot-detail" class="vc-alert vc-alert--danger boot-detail" hidden></p>
       <p class="boot-help">Still on this screen? Serve the folder over http, for example with <code>python -m http.server 8000</code>, and open <code>http://localhost:8000</code>. Browsers don't run its modules from a file.</p>
-      <noscript><p class="boot-detail">Rebate Hunter needs JavaScript. Allow it for this site and reload the page.</p></noscript>
+      <noscript><p class="boot-detail">Rebate Hunter needs its scripts. Allow them for this site and reload the page.</p></noscript>
     </div>
   </div>
 </body>

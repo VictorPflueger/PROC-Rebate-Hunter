@@ -1,13 +1,12 @@
-// The presenter's shell: the talk track under the header (steps by click, the arrow keys, 1 to 5,
-// Home, Space and ?step=), the key figures top right, the mode tag, the Start agent dialog with its
-// session key, the case menu, the decision clock, and the bar under the story that asks
-// for every interaction in words. It knows nothing about supply chains, so Rebate Hunter and
-// Timetable Translator can take it with their own steps, figures and cases.
+// The presenter's shell on Vici 2.0's screen: the run's steps in the band (by click, the arrow keys, a
+// clicker's PageDown and PageUp, 1 to 5, Home and ?step=), the key figures top right, the mode tag, the
+// case menu, the decision clock, the decision bar (vc-turn) that asks for every interaction in words, and
+// Vici's live-run dialog with the session key. Nothing here moves a step on by itself: every move forward
+// is a click or a key.
 //
-// The page's markup holds the fixed words; this module wires it. It expects #steps (li[data-step]
-// with a .vc-step__button), tiles marked data-vc-kpi, #start, #restart, #move with #move-text and
-// #move-actions, #announce, #mode-tag, #scenario-button and #scenario-menu, and the #start-dialog
-// with #start-sim and #key-form.
+// The page's markup holds the fixed words; this module wires it. It expects #steps (li[data-step] with a
+// .vc-step__button), tiles marked data-vc-kpi, #move with #move-title, #move-text and #move-actions,
+// #announce, #mode-tag, #case-button and #case-menu, and the live-run dialog #live.
 
 import { getKey, setKey, forgetKey, looksLikeKey, checkKey, maskKey } from "./claude.js";
 import { clock } from "./format.js";
@@ -15,8 +14,8 @@ import { clock } from "./format.js";
 const $ = (id) => document.getElementById(id);
 
 /**
- * options: { steps: [{ id, label }], onStep(id, how), onStart(mode), onRestart(), onCase(slug),
- *            onForward(), onSpace() }. Without onForward the right arrow shows the next step.
+ * options: { steps: [{ id, label }], onStep(id, how), onLive({ modelId, capEur }), onCase(slug), estimate(modelId) }.
+ * estimate(modelId) returns the live-run estimate in words for the case on screen, or "".
  */
 export function createShell(o) {
   const ids = o.steps.map((s) => s.id);
@@ -27,7 +26,7 @@ export function createShell(o) {
   // ---- steps -------------------------------------------------------------------------------------
   for (const [id, li] of items) li.querySelector("button").addEventListener("click", () => go(id, "click"));
 
-  /** Shows a step: stepper state, the address, and the caller's view. */
+  /** Shows a step: the stepper's state, the address, and the caller's view. */
   function go(id, how = "code") {
     if (!ids.includes(id) || ids.indexOf(id) > ids.indexOf(reached)) return false;
     current = id;
@@ -45,7 +44,7 @@ export function createShell(o) {
     return true;
   }
 
-  /** In a live run the agent decides how far the steps go; a replay opens them all. */
+  /** In a live run the agent decides how far the steps go; a replay opens them as it reaches them. */
   function setReached(id) {
     reached = id;
     for (const [sid, li] of items) li.querySelector("button").disabled = ids.indexOf(sid) > ids.indexOf(reached);
@@ -58,40 +57,31 @@ export function createShell(o) {
     if (e.target.closest?.("input, textarea, select, [contenteditable], dialog[open], .vc-menu")) return;
     if (document.querySelector("dialog[open]")) return;
     const n = Number(e.key);
-    if (e.key === " " && o.onSpace && !e.target.closest?.("button, a")) o.onSpace();
-    else if (e.key === "ArrowRight") (o.onForward ? o.onForward() : step(1));
-    else if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight" || e.key === "PageDown") step(1);
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") step(-1);
     else if (e.key === "Home") go(ids[0], "key");
     else if (Number.isInteger(n) && n >= 1 && n <= ids.length) go(ids[n - 1], "key");
     else return;
     e.preventDefault();
   });
 
-  $("restart")?.addEventListener("click", () => o.onRestart());
-
-  // ---- the request for interaction ------------------------------------------------------------
+  // ---- the decision bar ----------------------------------------------------------------------------
   let shownMove = "";
   /**
-   * Fills the bar under the story: what happens or what to do next, in words, and the
-   * actions for it. tone: "move" or "decide" (the visitor's turn), "working" (the agent's) or "done".
+   * Fills the decision bar: who is to act (title), what to do or what happens, in words, and the actions.
+   * tone: "move" (your turn), "working" (the agent's) or "done".
    * actions: [{ id, label, icon, kind: "primary" | "secondary" | "ghost" | "danger", attention, onClick }];
-   * attention marks the one action the page is waiting for.
+   * attention marks the one action the page waits for.
    */
-  function setMove({ tone = "move", lead = "", text = "", actions = [] } = {}) {
-    const key = JSON.stringify([tone, lead, text, actions.map((a) => [a.id, a.label, a.kind, !!a.attention])]);
+  function setMove({ tone = "move", title = "Your turn", text = "", actions = [] } = {}) {
+    const key = JSON.stringify([tone, title, text, actions.map((a) => [a.id, a.label, a.kind, !!a.attention])]);
     if (key === shownMove) return;
     shownMove = key;
     const box = $("move");
     const hadFocus = box.contains(document.activeElement);
     box.dataset.tone = tone;
-    const p = $("move-text");
-    p.replaceChildren();
-    if (lead) {
-      const b = document.createElement("strong");
-      b.textContent = lead;
-      p.append(b, " ");
-    }
-    p.append(text);
+    $("move-title").textContent = title;
+    $("move-text").textContent = text;
     $("move-actions").replaceChildren(...actions.map((a) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -108,17 +98,13 @@ export function createShell(o) {
       b.addEventListener("click", a.onClick);
       return b;
     }));
-    // Restart the bar's entrance, so a new request is seen arriving.
-    box.classList.remove("move--new");
-    void box.offsetWidth;
-    box.classList.add("move--new");
     if (hadFocus) (box.querySelector("[data-attention]") || box.querySelector("button"))?.focus({ preventScroll: true });
-    if (tone !== "working") announce(p.textContent);
+    if (tone !== "working") announce(`${title}. ${text}`);
   }
 
   // ---- the case menu ------------------------------------------------------------------------------
-  const menuButton = $("scenario-button");
-  const menu = $("scenario-menu");
+  const menuButton = $("case-button");
+  const menu = $("case-menu");
   const closeMenu = () => { menu.hidden = true; menuButton.setAttribute("aria-expanded", "false"); };
   const openMenu = () => {
     menu.hidden = false;
@@ -134,7 +120,7 @@ export function createShell(o) {
     else if (e.key === "Escape") { closeMenu(); menuButton.focus(); } else return;
     e.preventDefault();
   });
-  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".scenario")) closeMenu(); });
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".case-pick")) closeMenu(); });
 
   /** Fills the case menu: [{ slug, title, hint }], the current one checked. */
   function setCases(list, slug) {
@@ -153,27 +139,45 @@ export function createShell(o) {
       b.addEventListener("click", () => { closeMenu(); menuButton.focus(); o.onCase(c.slug); });
       return b;
     }));
-    $("scenario-name").textContent = list.find((c) => c.slug === slug)?.short || "";
+    $("case-name").textContent = list.find((c) => c.slug === slug)?.short || "";
   }
 
   // ---- key figures ------------------------------------------------------------------------------
-  /** Sets the tile marked data-vc-kpi="name": its value, note and tone. */
-  function setKpi(name, { value, was, note, tone } = {}) {
+  const shown = new Map();
+  /**
+   * Sets the tile marked data-vc-kpi="name": its label, value and note. A value a decision moved keeps the one it
+   * replaced in view, struck through (s.vc-stat__was), and Vici.figure() draws the highlighter across the new one;
+   * a value that only follows the clock or the case is set without a mark.
+   */
+  function setKpi(name, { label, value, was, note, mark = false } = {}) {
     const tile = document.querySelector(`[data-vc-kpi="${name}"]`);
     if (!tile) return;
-    if (value !== undefined) {
-      // A decision that moves a figure keeps its old value in view, struck through (Vici's vc-stat__was).
-      const el = tile.querySelector(".kpi-value");
-      if (!was) el.textContent = value;
-      else {
-        const old = document.createElement("s");
-        old.className = "vc-stat__was";
-        old.textContent = was;
-        el.replaceChildren(old, value);
-      }
+    if (label !== undefined) tile.querySelector(".vc-stat__label").textContent = label;
+    if (note !== undefined) tile.querySelector(".vc-stat__note").textContent = note;
+    if (value === undefined) return;
+    const el = tile.querySelector(".vc-stat__value");
+    const key = JSON.stringify([value, was || null]);
+    if (shown.get(name) === key) return;
+    const first = !shown.has(name);
+    shown.set(name, key);
+    let s = el.querySelector(".vc-stat__was");
+    if (was) {
+      if (!s) { s = document.createElement("s"); s.className = "vc-stat__was"; el.prepend(s); }
+      s.textContent = was;
+    } else s?.remove();
+    // "31 days": the number in the figure, the unit beside it in the text face.
+    const m = /^(.*?\d[\d.,:]*[A-Za-z]?)\s+(days?)$/.exec(value);
+    let unit = el.querySelector(".vc-stat__unit");
+    if (m) {
+      if (!unit) { unit = document.createElement("span"); unit.className = "vc-stat__unit"; el.append(unit); }
+      unit.textContent = m[2];
+    } else unit?.remove();
+    const number = m ? m[1] : value;
+    if (window.Vici?.figure) window.Vici.figure(tile, number, { mark: mark && !first });
+    else {
+      for (const n of [...el.childNodes]) if (n !== s && n !== unit) n.remove();
+      el.insertBefore(document.createTextNode(number), unit || null);
     }
-    if (note !== undefined) tile.querySelector(".kpi-note").textContent = note;
-    if (tone !== undefined) { if (tone) tile.dataset.tone = tone; else delete tile.dataset.tone; }
   }
 
   /** The decision clock: runs from start() to stop(); onTick gets the elapsed time as m:ss. */
@@ -193,6 +197,9 @@ export function createShell(o) {
   function setMode(mode) {
     $("mode-tag").dataset.mode = mode;
     $("mode-text").textContent = mode === "live" ? "LIVE" : "SIMULATION";
+    $("tip-mode").textContent = mode === "live"
+      ? "A live run: Claude works on your key, the company's records and the rebate engine answer for real, and nothing leaves the page without your approval."
+      : "A replay of the agent's run: the company's records and the rebate engine answer for real, the agent's words and web sources are written for the replay, and no model is called.";
   }
   function announce(text) {
     const a = $("announce");
@@ -200,43 +207,64 @@ export function createShell(o) {
     setTimeout(() => { a.textContent = text; }, 30);
   }
 
-  // ---- Start agent: the simulation, or a live run on the visitor's key ------------------------------
-  const dialog = $("start-dialog");
-  const keyInput = $("key-input");
-  const keyError = $("key-error");
-  const forget = $("key-forget");
-  const showKeyState = () => {
+  // ---- Run it live: Vici's live-run dialog, the key in this tab's memory -----------------------------
+  const dialog = $("live");
+  const keyInput = $("live-key");
+  const keyError = $("live-key-error");
+  const ack = $("live-ack");
+  const startButton = $("live-start");
+  const cap = $("live-cap");
+  const modelId = () => dialog.querySelector('input[name="live-model"]:checked')?.value;
+  const capText = () => `€${Number(cap.value).toFixed(2)}`;
+  const ready = () => !!(looksLikeKey(keyInput.value) || (!keyInput.value.trim() && getKey())) && ack.checked;
+  const fail = (text) => { keyError.textContent = text; keyError.hidden = false; keyInput.focus(); };
+  function refresh() {
     const key = getKey();
-    forget.hidden = !key;
-    keyInput.placeholder = key ? `${maskKey(key)} is in this tab` : "sk-ant-…";
-  };
-  $("start").addEventListener("click", () => {
+    $("live-current").hidden = !key;
+    $("live-masked").textContent = key ? maskKey(key) : "";
+    $("live-cap-value").textContent = capText();
+    startButton.disabled = !ready();
+    const est = o.estimate?.(modelId()) || "";
+    const line = $("live-estimate");
+    const text = est || "Estimate for this case: worked out when the page has played it once.";
+    if (line.textContent !== text) line.textContent = text;
+  }
+  $("run-live").addEventListener("click", () => {
     keyError.hidden = true;
     keyInput.value = "";
-    showKeyState();
+    keyInput.type = "password";
+    $("live-key-show").setAttribute("aria-pressed", "false");
+    ack.checked = false;
+    refresh();
     dialog.showModal();
-    $("start-sim").focus();
+    keyInput.focus();
   });
-  $("start-sim").addEventListener("click", () => { dialog.close(); o.onStart("simulation"); });
-  forget.addEventListener("click", () => { forgetKey(); showKeyState(); keyInput.focus(); });
-  $("key-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  for (const el of [keyInput, ack, cap, ...dialog.querySelectorAll('input[name="live-model"]')]) el.addEventListener("input", refresh);
+  ack.addEventListener("change", refresh);
+  $("live-key-show").addEventListener("click", (e) => {
+    const show = keyInput.type === "password";
+    keyInput.type = show ? "text" : "password";
+    e.currentTarget.setAttribute("aria-pressed", String(show));
+    e.currentTarget.setAttribute("aria-label", show ? "Hide key" : "Show key");
+  });
+  $("live-forget").addEventListener("click", () => { forgetKey(); refresh(); keyInput.focus(); });
+  startButton.addEventListener("click", async () => {
+    keyError.hidden = true;
     const typed = keyInput.value.trim();
     const key = typed || getKey();
-    const fail = (text) => { keyError.textContent = text; keyError.hidden = false; keyInput.focus(); };
     if (!key) return fail("Paste your Anthropic API key first. It starts with sk-ant-.");
     if (!looksLikeKey(key)) return fail("That doesn't look like an Anthropic API key, which starts with sk-ant-.");
-    const button = $("start-live");
-    button.disabled = true;
+    startButton.disabled = true;
     const checked = await checkKey(key);
-    button.disabled = false;
+    startButton.disabled = false;
     if (!checked.ok) return fail(checked.error);
     setKey(key);
+    keyInput.value = "";
     dialog.close();
-    o.onStart("live");
+    o.onLive({ modelId: modelId(), capEur: Number(cap.value) });
   });
 
-  return { go, setReached, current: () => current, setCases, setKpi, createClock, setMode, setMove, announce, openCases: openMenu };
+  return { go, setReached, current: () => current, setCases, setKpi, createClock, setMode, setMove, announce, openCases: openMenu, refreshLive: refresh };
 }
 
 /** Reads or writes one address parameter without reloading the page. */

@@ -1,7 +1,9 @@
-// Draws one step of js/story.js into the page: the stage on the left (the one picture to look at: the
-// threshold race, or who belongs to the group) and the story on the right (what the step shows, its one
-// card, the agent's own words and the decision log). Every figure comes in as text or as an engine
-// result; the race is drawn from board_data.js's raceView. Lilac marks what the agent wrote or suggested.
+// Draws one step of js/story.js into Vici's screen: the claim with its figure under the highlighter, and two
+// numbered exhibits. Exhibit n.1, what the records show, is the one picture to look at: the threshold race,
+// who belongs to the group, or the options. Exhibit n.2, what the agent does, holds the step's one card, the
+// agent's own words in Vici's AI callout and the decision log. Every figure comes in as text or as an engine
+// result; the race is drawn from board_data.js's raceView. Vici's info colour marks what the agent wrote,
+// estimated or drafted; the one point of each exhibit is what the year-end report missed.
 
 import { eur, eurFull, eurSpend, plural } from "./plain.js";
 import { dateWithYear } from "./format.js";
@@ -30,29 +32,63 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 const icon = (name) => h("span", { class: `vc-icon vc-icon--${name}`, "aria-hidden": "true" });
-const tag = (text, tone = "feature", ic = "sparkle") => h("span", { class: `vc-tag vc-tag--${tone}` }, ic ? icon(ic) : null, text);
+const tag = (text, tone = "info", ic = "sparkle") => h("span", { class: `vc-tag vc-tag--${tone}` }, ic ? icon(ic) : null, text);
 const LABEL = /^(Signal received|Hypothesis|Check|Confirmed|Not confirmed|Revised|Finding|Impact|Recommendation|First estimate|Response levers|What-if, not verified|Option [ABC] (?:approved|rejected)|Loss accepted)([:.])/;
 
 let drawn = "";
 
+/** Where an exhibit's figures come from, in its source line. */
+const STAGE_SOURCE = {
+  race: (s) => (s.basis === "report"
+    ? "Source: the year-end rebate report on the fictional company's purchases, against the agreement's tiers."
+    : "Source: the rebate engine's count of the fictional company's purchases, a year at a time, against the agreement's tiers."),
+  members: () => "Source: the fictional subscription register; the acquisitions and their dates are public facts. Look-alikes from the duplicate check.",
+  options: () => "Source: the engine's cost, recovery and time for each option; the agent recommends the lowest expected total.",
+  wait: () => "Source: the run on screen; this exhibit fills when the agent reaches this step.",
+  empty: () => "Source: the run on screen."
+};
+const storySource = (step, mode) => {
+  const who = mode === "live" ? "Claude, live on your key" : "the replayed agent, its words and web sources written for the replay";
+  const kind = step.card?.kind;
+  if (kind === "tip") return "Source: the tip, written for the simulation; nothing in it is checked yet.";
+  if (kind === "alert") return `Source: the agent's check of the register and a second source; ${who}.`;
+  if (kind === "figures") return "Source: the rebate engine, not the AI; the first estimate counted only the accounts known then.";
+  if (kind === "drafts") return `Source: drafts by ${who}; nothing leaves this page.`;
+  return `Source: ${who}, and this page's decision log.`;
+};
+
+/** The claim: its words, with the figure under Vici's highlighter. */
+function claim(c) {
+  const text = `${c.text}.`;
+  const at = c.mark ? text.indexOf(c.mark) : -1;
+  if (at < 0) return [text];
+  return [text.slice(0, at), h("mark", {}, c.mark), text.slice(at + c.mark.length)];
+}
+
 /** Draws a step; a step that reads as it did is left alone, so focus and open details stay put. */
-export function renderStep(step, { mode, act, log }) {
-  const key = JSON.stringify([step, mode, log]);
+export function renderStep(step, { mode, act, log, index }) {
+  const key = JSON.stringify([step, mode, log, index]);
   if (key === drawn) return;
   drawn = key;
-  // The stage: the picture.
+  // The claim and its lead.
+  $("claim").replaceChildren(...claim(step.claim));
+  $("lead").textContent = step.lead;
+  $("relation").hidden = index !== 0;
+  // Exhibit n.1: the picture.
   const stage = step.stage;
-  $("stage-title").textContent = stage.title || "";
-  $("stage-title").hidden = !stage.title;
+  $("stage-no").textContent = `Exhibit ${index + 1}.1`;
+  $("stage-title").textContent = stage.title || (stage.kind === "wait" ? "The agent is working on it" : "Nothing to show yet");
   $("stage-body").replaceChildren(...(STAGES[stage.kind] || STAGES.empty)(stage, act));
   $("stage-body").dataset.kind = stage.kind;
+  $("stage-source").textContent = (STAGE_SOURCE[stage.kind] || STAGE_SOURCE.empty)(stage);
   // The race's labels are fitted whenever a bar changes size: on drawing, when the fonts arrive, on resize.
   fitter?.disconnect();
   for (const t of $("stage-body").querySelectorAll(".race-track")) fitter?.observe(t);
-  // The story: what the step shows, its card, the agent's words, the log.
-  $("story-title").textContent = step.title;
-  $("story-lead").textContent = step.lead;
+  // Exhibit n.2: the step's card, the agent's words, the log.
+  $("story-no").textContent = `Exhibit ${index + 1}.2`;
+  $("story-title").textContent = step.caption;
   $("story-card").replaceChildren(...(step.card ? (CARDS[step.card.kind] || CARDS.empty)(step.card, act) : []));
+  $("story-source").textContent = storySource(step, mode);
   const working = $("story-working");
   working.hidden = !step.working;
   $("story-working-text").textContent = step.working ? `Claude is ${step.working}…` : "";
@@ -104,8 +140,8 @@ const STAGES = {
 };
 
 /**
- * The threshold race: a bar a year, made of the accounts, against the agreement's tiers. Slate is what
- * the year-end report counted, coral what it missed, lilac stripes an account the register does not
+ * The threshold race: a bar a year, made of the accounts, against the agreement's tiers. It shows what
+ * the year-end report counted (grey), what it missed (the point), and grey stripes an account the register does not
  * list (a what-if). On the right, what the year is worth: the report's view, or the engine's.
  */
 function race(s) {
@@ -133,7 +169,7 @@ function race(s) {
       h("div", { class: "race-out", dataset: { tone: out.tone } }, h("strong", {}, out.big), ...out.small.map((x) => h("span", {}, x))));
   });
   const has = (kind) => r.rows.some((row) => row.segments.some((g) => g.kind === kind));
-  return h("figure", { class: "race" },
+  return h("div", { class: "race" },
     h("ul", { class: "legend", "aria-label": "Key" },
       h("li", {}, h("span", { class: "key key--counted", "aria-hidden": "true" }), "counted by the year-end report"),
       has("missed") ? h("li", {}, h("span", { class: "key key--missed", "aria-hidden": "true" }), "missed by it") : null,
@@ -194,12 +230,12 @@ function members(s) {
   const fmt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const since = (m) => (m.since ? `acquired ${fmt(m.since)}` : m.status === "linked" ? "part of the group" : m.status === "unverified" ? "not in the register" : "a member");
   const rows = s.members.map((m) => h("tr", { dataset: { status: m.status } },
-    h("th", { scope: "row" }, h("span", { class: "who" }, h("span", { class: `hex hex--${m.status === "linked" ? "counted" : "missed"}`, "aria-hidden": "true" }), m.name),
+    h("th", { scope: "row" }, h("span", { class: "who" }, h("span", { class: `swatch${m.status === "linked" ? "" : " swatch--missed"}`, "aria-hidden": "true" }), m.name),
       h("span", { class: "cell-note" }, `${m.place} · ${since(m)}`, m.tip ? tag("named in the tip", "info", null) : null, m.found ? tag("found by the agent") : null)),
     h("td", {}, m.status === "linked" ? "counted" : "missed: not linked"),
     h("td", { class: "vc-num" }, m.spend !== null ? eurSpend(m.spend) : "")));
   const looks = s.lookalikes.map((l) => h("tr", { dataset: { status: "lookalike" } },
-    h("th", { scope: "row" }, h("span", { class: "who" }, h("span", { class: "hex hex--other", "aria-hidden": "true" }), l.name),
+    h("th", { scope: "row" }, h("span", { class: "who" }, h("span", { class: "swatch swatch--other", "aria-hidden": "true" }), l.name),
       h("span", { class: "cell-note" }, `${l.similarity} % alike by name; the register puts it in ${l.group || "another group"}`)),
     h("td", {}, "never counted"), h("td", {})));
   return h("div", { class: "vc-table-wrap members" }, h("table", { class: "vc-table vc-table--compact" },
@@ -214,10 +250,12 @@ const CARDS = {
   wait: () => [h("p", { class: "card card--wait" }, h("span", { class: "vc-spinner vc-spinner--sm", "aria-hidden": "true" }), " The agent is working on it.")],
   empty: (c) => [h("p", { class: "card card--empty" }, c.text || "")],
   tip: (c) => [h("div", { class: "card" }, h("p", { class: "card-title" }, icon("bell"), c.from ? `The tip, from ${c.from}` : "The tip"), h("blockquote", {}, c.text))],
-  alert: (c) => [h("div", { class: `card card--alert${c.what_if ? " card--what-if" : ""}`, role: "status" },
-    h("p", { class: "card-title" }, icon(c.what_if ? "warning" : "shield"), c.what_if ? "A what-if, not confirmed" : `Confirmed by ${plural(Math.max(2, c.sources.length), "source")}`),
-    h("p", {}, c.summary),
-    c.sources.length ? h("details", { class: "sources" }, h("summary", {}, `The ${plural(c.sources.length, "source")}`), h("ul", {}, c.sources.map((x) => h("li", {}, x)))) : null)],
+  alert: (c) => [h("div", { class: `vc-callout ${c.what_if ? "vc-callout--caution" : "vc-callout--ai"} card--alert`, role: "status" },
+    h("span", { class: "vc-callout__cell", "aria-hidden": "true" }, icon(c.what_if ? "warning" : "sparkle")),
+    h("div", { class: "vc-callout__body" },
+    h("p", { class: "vc-callout__title" }, c.what_if ? "A what-if, not confirmed" : `Confirmed by ${plural(Math.max(2, c.sources.length), "source")}`),
+    h("p", { "data-vc-verbatim": "" }, c.summary),
+    c.sources.length ? h("details", { class: "sources" }, h("summary", {}, `The ${plural(c.sources.length, "source")}`), h("ul", { "data-vc-verbatim": "" }, c.sources.map((x) => h("li", {}, x)))) : null))],
   figures: (c) => [h("div", { class: "figs" }, c.figs.map((f) => h("div", { class: "fig", dataset: { tone: f.tone } },
     h("p", { class: "fig-label" }, f.label), h("p", { class: "fig-value" }, f.value), h("p", { class: "fig-note" }, f.note))))],
   drafts: (c, act) => [
@@ -237,8 +275,8 @@ function option(o, act) {
   else if (o.state === "rejected") actions = h("span", { class: "option-tag" }, "Rejected");
   else if (o.state === "passed") actions = h("span", { class: "option-tag" }, "Not chosen");
   else actions = h("div", { class: "option-actions" },
-    h("button", { type: "button", class: "vc-button vc-button--secondary", dataset: { action: "approve" }, onclick: () => act.decide(o.id, "approved") }, icon("check"), base ? "Accept the loss" : "Approve"),
-    base ? null : h("button", { type: "button", class: "vc-button vc-button--ghost", dataset: { action: "reject" }, onclick: () => act.decide(o.id, "rejected") }, "Reject"));
+    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { action: "approve" }, onclick: () => act.decide(o.id, "approved") }, icon("check"), base ? "Accept the loss" : "Approve", h("span", { class: "vc-visually-hidden" }, base ? "" : ` option ${o.letter}`)),
+    base ? null : h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, onclick: () => act.decide(o.id, "rejected") }, "Reject", h("span", { class: "vc-visually-hidden" }, ` option ${o.letter}`)));
   return h("li", { class: "option", dataset: { option: o.id, recommended: String(!!o.recommended), state: o.state } },
     h("span", { class: "option-letter", "aria-hidden": "true" }, o.letter),
     h("div", { class: "option-text" },
@@ -252,8 +290,8 @@ function draft(d, act) {
   const status = d.status === "approved" ? h("span", { class: "draft-status" }, icon("check"), " Approved, not sent")
     : d.status === "rejected" ? h("span", { class: "draft-status" }, "Rejected")
       : h("span", { class: "draft-actions" },
-        h("button", { type: "button", class: "vc-button vc-button--secondary", dataset: { action: "approve" }, onclick: () => act.decideDraft(d.id, "approved") }, "Approve"),
-        h("button", { type: "button", class: "vc-button vc-button--ghost", dataset: { action: "reject" }, onclick: () => act.decideDraft(d.id, "rejected") }, "Reject"));
+        h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { action: "approve" }, onclick: () => act.decideDraft(d.id, "approved") }, "Approve", h("span", { class: "vc-visually-hidden" }, ` the ${d.kind.toLowerCase()} to ${d.to}`)),
+        h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, onclick: () => act.decideDraft(d.id, "rejected") }, "Reject", h("span", { class: "vc-visually-hidden" }, ` the ${d.kind.toLowerCase()} to ${d.to}`)));
   // One line a draft: who it goes to, and its subject, which opens the text.
   return h("li", { class: "draft", dataset: { status: d.status } },
     icon(d.type === "posting" ? "receipt" : d.type === "memo" ? "memo" : "mail"),

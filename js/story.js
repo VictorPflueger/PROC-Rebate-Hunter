@@ -18,7 +18,6 @@ export const STEPS = [
 ];
 
 const LETTER = (opts) => Object.fromEntries((opts?.options || []).map((o) => [o.id, o.letter]));
-const words = (t) => (String(t).match(/\S+/g) || []).length;
 const KIND = { email: "Email", posting: "Posting", memo: "Memo" };
 /** A case's address word: "cisco-acquisitions". */
 export const slugOf = (scenario) => scenario.short.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -70,8 +69,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const reportDid = !shown.listed ? `it lists ${a.short} only from ${eurSpend(info.report_min_eur)}, so it filed no claim`
     : shown.rebate_shown_eur > 0 ? `it found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`
       : `it counted ${eurSpend(ay.total_eur)} for the closed year and filed no claim`;
+  const reportClaim = !shown.listed ? { text: `The year-end report lists ${a.short} only from ${eurSpend(info.report_min_eur)}, so it filed no claim`, mark: eurSpend(info.report_min_eur) }
+    : shown.rebate_shown_eur > 0 ? { text: `The year-end report found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`, mark: eurSpend(ay.total_eur) }
+      : { text: `The year-end report counted ${eurSpend(ay.total_eur)} and filed no claim`, mark: eurSpend(ay.total_eur) };
   steps.push({
     title: scenario.title,
+    claim: reportClaim,
+    caption: `The tip: ${scenario.title}`,
     lead: `A tip, not yet a fact. ${who}'s agreement pays ${tiers(info)}, and the year-end report counts only the accounts linked to it: ${reportDid}.`,
     card: { kind: "tip", text: say(scenario.seed.replace(/^Unverified [^:]+:\s*/, "")), from: tipSource(scenario.seed) },
     stage: { kind: "race", title: `What the year-end report counted for ${who}`, race: report, basis: "report" }
@@ -83,8 +87,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const found = members.filter((x) => x.status === "register" && !tipNames.includes(x.id));
   const lookalikes = lookalikesOf(model, a, run);
   const alert = run.alert;
+  const missed = members.filter((x) => x.status !== "linked");
   steps.push({
     title: alert ? say(alert.title) : `Who belongs to ${who}?`,
+    claim: !members.length ? { text: `The agent checks who belongs to ${who}`, mark: null }
+      : missed.length ? { text: `${who} has ${plural(missed.length, "account")} the year-end report never counted`, mark: plural(missed.length, "account") }
+        : { text: `The register links every ${who} account the report counts; ${plural(lookalikes.length, "look-alike")} belong elsewhere`, mark: plural(lookalikes.length, "look-alike") },
+    caption: alert ? say(alert.title) : "The agent checks the register",
     lead: "Only the subscription register can join an account to a group; a similar name never does. A second, independent source confirms each company it adds.",
     card: alert ? { kind: "alert", what_if: alert.basis === "what_if", summary: say(alert.summary), sources: sourcesOf(run, alert, say) } : (run.calls.some((c) => c.step === 1) ? null : pending),
     stage: members.length ? { kind: "members", title: `Who belongs to ${who}`, members: members.map((x) => ({ ...x, tip: tipNames.includes(x.id), found: found.some((f) => f.id === x.id) })), lookalikes } : pending,
@@ -111,6 +120,10 @@ export function story({ model, scenario, run, mode = "simulation" }) {
       note: dueYear ? `${eurSpend(dueYear.spend_eur)} in ${yearName(due)}: ${dueYear.tier_pct} % is ${eurFull(dueYear.owed_eur)}${dueYear.credited_by_supplier_eur > 0.5 ? `, ${eurFull(dueYear.credited_by_supplier_eur)} already credited` : ""}. The claim lapses in ${days(dueYear.claim_deadline_day)}${cy && cy.open_eur > 0.5 && due !== "CY" ? `, and this year's ${eur(cy.open_eur)} slips the same way` : ""}.` : "" });
   }
   steps.push({
+    claim: !finding ? { text: "The engine counts what is owed", mark: null }
+      : corrected ? { text: `From ${eur(firstStake)} on the first count to ${eur(stake)} at stake`, mark: eur(stake) }
+        : { text: `${eur(stake)} at stake if nobody claims`, mark: eur(stake) },
+    caption: !finding ? "The engine is counting" : corrected ? "The agent's first estimate against the engine's count" : "What the engine counted",
     title: !finding ? "What is owed?" : corrected ? `From ${eur(firstStake)} on the first count to ${eur(stake)} at stake` : `${eur(stake)} at stake if nobody claims`,
     lead: "An engine, not the AI, adds up each year's purchases at the contract's rates, finds the tier reached and what is owed, and when each claim lapses.",
     card: finding ? { kind: "figures", figs } : pending,
@@ -127,7 +140,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
     id: "baseline", letter: "–", title: "Do nothing", description: say(opts.baseline?.description || ""), left: opts.baseline?.value_at_risk_eur, firstLoss: opts.baseline?.first_loss_day,
     state: run.decision?.option_id === "baseline" ? "approved" : run.decision ? "passed" : "open"
   }] : [];
+  const claimed = decided && decided.id !== "baseline" ? Math.max(0, (stake ?? 0) - (decided.residual_var_eur ?? 0)) : null;
   steps.push({
+    claim: decided ? (decided.id === "baseline" ? { text: `You accepted the loss: ${eur(stake)} lapses`, mark: eur(stake) }
+      : { text: `You approved option ${decided.letter}: ${eur(claimed)} claimed for ${eur(decided.response_cost_eur)}`, mark: eur(claimed) })
+      : rec ? { text: `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}`, mark: eur(rec.response_cost_eur) }
+        : { text: "The agent costs three options, and you decide", mark: null },
+    caption: decided ? "Your decision, and what the agent said about the options" : "What the agent recommends, and why",
     title: decided ? (decided.id === "baseline" ? "You accepted the loss" : `You approved option ${decided.letter}: ${say(decided.title).replace(/^./, (c) => c.toLowerCase())}`)
       : rec ? `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}` : "Three options, and you decide",
     lead: decided ? (decided.id === "baseline" ? `Nothing goes to ${who}, and ${eur(stake)} lapses with the claims.` : `The claim is approved. The rebate counts as recovered once ${who} pays.`)
@@ -139,7 +158,14 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   // 5 Prepare: the drafts the decision allows, each waiting for a person, then the agent's summary.
   const drafts = run.drafts.map((d) => ({ id: d.action_id, kind: KIND[d.type] || "Draft", type: d.type, to: say(d.recipient), subject: say(d.subject), body: say(d.body), status: d.status || "pending" }));
   const open = drafts.filter((d) => d.status === "pending").length;
+  const nDrafts = drafts.length;
+  const approvedN = drafts.filter((d) => d.status === "approved").length;
   steps.push({
+    claim: !decided ? { text: "The drafts follow your decision", mark: null }
+      : !nDrafts ? { text: "The agent drafts what your decision allows", mark: null }
+        : open ? { text: `${open} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`, mark: `${open} ${open === 1 ? "draft" : "drafts"}` }
+          : { text: `${approvedN} of ${nDrafts} drafts approved, nothing sent`, mark: `${approvedN} of ${nDrafts}` },
+    caption: decided ? "The agent's drafts, each waiting for a person" : "No drafts yet",
     title: !decided ? "The drafts follow your decision" : !drafts.length ? "The agent is drafting" : open ? `${capital(count(open))} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`
       : `${approvedTitle(drafts)}, nothing sent`,
     lead: !decided ? "Approve an option in step 4, and the agent drafts what it allows." : "The agent drafts only what your decision allows. Approving clears a draft for a person to send; nothing leaves this page.",
@@ -149,15 +175,14 @@ export function story({ model, scenario, run, mode = "simulation" }) {
 
   // Where the page waits for the person, the step says so (waits) and what to do (turn).
   const waits = [false, false, false, !!opts && !decided, !!decided && open > 0];
+  // The ask in the decision bar, 75 characters at most, so it stays one line on a projector.
   const turns = [null, null, null,
-    rec ? `The agent recommends option ${rec.letter}: ${eur(rec.response_cost_eur)} to claim ${rec.residual_var_eur > 0.5 ? `all but ${eur(rec.residual_var_eur)}` : `all ${eur(stake ?? rec.recovered_eur)}`}. Approve it, or pick another option.` : "Approve one of the options, or accept the loss.",
+    rec ? `Approve option ${rec.letter} for ${eur(rec.response_cost_eur)}, or another option above.` : "Approve one of the options above, or accept the loss.",
     open > 1 ? `${capital(count(open))} drafts wait for you. Approving sends nothing.` : "One draft waits for you. Approving sends nothing."];
   steps.forEach((s, i) => Object.assign(s, STEPS[i], { agent: agent(i), ready: ready(i), waits: waits[i], turn: waits[i] ? turns[i] : null }));
   // Once the drafts are there, they are the agent's words at Prepare; its note that it is drafting goes.
   if (drafts.length) steps[4].agent = steps[4].agent.filter((x) => x.kind === "notice");
-  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = "Approve one of the other options, or accept the loss.";
-  // How long Play stays on a step: the time to read its title and lead, between 7 and 14 seconds.
-  for (const s of steps) s.read = Math.min(14000, Math.max(7000, 3000 + 230 * words(`${s.title} ${s.lead}`)));
+  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = "Approve one of the other options above, or accept the loss.";
   // While a tool runs the step says what Claude is doing; not while the page waits for the person.
   if (mode === "live" && run.working && !run.end && !waits.some(Boolean) && !/^ui_(propose_options|await_)/.test(run.working.name)) steps[Math.min(run.reached, 4)].working = STEPS[Math.min(run.reached, 4)].doing;
 

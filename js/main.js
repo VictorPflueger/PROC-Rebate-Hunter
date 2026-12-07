@@ -1,13 +1,13 @@
-// Starts Rebate Hunter: the presenter's shell (js/shell.js, Navigator's) around one case at a time. The
-// simulation plays the case's script at once through the agent's own tools (js/simulation.js at full
-// speed); Start agent offers it again or a live run with Claude on the visitor's key (js/live.js, loaded
-// on demand). Both emit the same events, which js/run.js digests, js/story.js words and js/view.js draws.
+// Starts Rebate Hunter on Vici 2.0's screen: the presenter's shell (js/shell.js) around one case at a time.
+// The simulation plays the case's script at once through the agent's own tools (js/simulation.js at full
+// speed), so every step is ready the moment the person asks for it; Run it live starts the same five steps
+// with Claude on the visitor's key (js/live.js, loaded on demand). Both emit the same events, which js/run.js
+// digests, js/story.js words and js/view.js draws.
 //
-// Play walks the five steps by itself, each for as long as its title and lead take to read, and holds
-// wherever the person acts: the bar under the story then says "Your turn" and holds the one action,
-// with Vici's vc-attention. An approval goes on to the drafts. Keys: Space plays or pauses; the arrow
-// keys, a clicker's PageDown and PageUp, 1 to 5 and Home step by hand and pause Play. Links:
-// ?case=microsoft-look-back&step=calculate opens a step, paused.
+// Nothing moves on by itself. Each step shows at once and waits: the decision bar says in words what to do
+// next and holds the one action, Next names the step it opens, and only a click, a key or a clicker moves
+// on. Keys: the arrow keys, a clicker's PageDown and PageUp, 1 to 5 and Home. Links:
+// ?case=microsoft-look-back&step=calculate opens a step.
 
 import { createShell, getParam, setParam } from "./shell.js";
 import { bus, newRunId } from "./events.js";
@@ -20,9 +20,8 @@ import { cents, eur, eurSpend, count } from "./plain.js";
 import { MODELS, DEFAULT_MODEL, UI } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
-const MODEL_LABEL = MODELS.find((m) => m.id === DEFAULT_MODEL)?.label || DEFAULT_MODEL;
+const labelOf = (id) => MODELS.find((m) => m.id === id)?.label || id;
 const NUDGE_MS = 6000;
-const BEAT_MS = 900;
 
 try {
   start();
@@ -43,36 +42,33 @@ function start() {
   const model = getModel();
   const player = createSimulationPlayer({ getSpeed: () => Infinity });
   const guide = $("guide");
-  const S = { scenario: null, mode: "simulation", runId: null, events: [], view: null, run: null, step: 0, live: null, follow: true, frame: 0, beat: 0, clockOn: false };
-  /** Play: on, the frame it asked for, the time spent reading the step, the step it timed. */
-  const P = { on: false, raf: 0, at: 0, last: 0, step: -1 };
+  const S = { scenario: null, mode: "simulation", modelId: DEFAULT_MODEL, runId: null, events: [], view: null, run: null, step: 0, live: null, follow: true, frame: 0, clockOn: false };
+  /** The live-run estimate of each case: { [scenario id]: { [model id]: { eur, calls } } }. */
   const estimates = new Map();
 
   const shell = createShell({
     steps: STEPS,
     onStep(id, how) {
-      if (how !== "play") pause();
       S.step = STEP_IDS.indexOf(id);
       if (S.mode === "live") S.follow = S.step >= (S.run?.reached ?? 0);
-      if (P.step !== S.step) Object.assign(P, { step: S.step, at: 0 });
       render();
       const shown = S.view.steps[S.step];
-      if (how !== "code") shell.announce(`Step ${S.step + 1} of 5, ${shown.label}: ${shown.title}.${shown.turn ? ` Your turn: ${shown.turn}` : ""}`);
-      if (how !== "code" && how !== "play") $("story-title").focus({ preventScroll: true });
+      if (how !== "code") shell.announce(`Step ${S.step + 1} of 5, ${shown.label}: ${shown.claim.text}.${shown.turn ? ` Your turn: ${shown.turn}` : ""}`);
+      if (how !== "code") $("claim").focus({ preventScroll: true });
       quiet();
     },
-    onForward: () => goStep(S.step + 1, "key"),
-    onSpace: () => (P.on ? pause() : play()),
-    onStart: (mode) => (mode === "live" ? startLive() : (openCase(S.scenario), play())),
-    onRestart: () => { openCase(S.scenario); play(); },
-    onCase: (slug) => { openCase(CASES.find((c) => slugOf(c) === slug) || CASES[0]); play(); }
+    onLive: (opts) => startLive(opts),
+    onCase: (slug) => openCase(CASES.find((c) => slugOf(c) === slug) || CASES[0]),
+    estimate: (modelId) => {
+      const e = estimates.get(S.scenario?.id)?.[modelId];
+      return e ? `Estimate for this case with ${labelOf(modelId)}: about ${cents(e.eur)} for ${count(e.calls)} model calls.` : "";
+    }
   });
 
-  // Detection → decision: from the tip on screen (the guide closed) to the person's approval.
-  const clock = shell.createClock((text) => shell.setKpi("Detection → decision", {
+  // Detection to decision: from the tip on screen (the guide closed) to the person's approval.
+  const clock = shell.createClock((text) => shell.setKpi("Detection to decision", {
     value: text.replace(/^0(\d:)/, "$1"),
-    note: !S.clockOn ? "starts with the tip" : S.view?.kpis.clockNote || "running since the tip",
-    tone: S.run?.decision ? "decided" : ""
+    note: !S.clockOn ? "starts with the tip" : S.view?.kpis.clockNote || "running since the tip"
   }));
   const startClock = () => { if (S.clockOn || guide.open) return; S.clockOn = true; clock.start(); };
 
@@ -83,7 +79,6 @@ function start() {
     S.mode = "simulation";
     S.events = [];
     S.follow = true;
-    clearTimeout(S.beat);
     shell.setMode("simulation");
     shell.setCases(caseList(CASES), slugOf(scenario));
     setParam("case", scenario.id === UI.defaultScenario ? null : slugOf(scenario));
@@ -94,11 +89,9 @@ function start() {
     clock.reset();
     S.clockOn = false;
     startClock();
-    Object.assign(P, { step: 0, at: 0 });
     S.step = 0;
     render();
     shell.go(STEP_IDS[0], "code");
-    $("agent-note").textContent = "replayed, not live";
   }
 
   function stopRun() {
@@ -134,7 +127,6 @@ function start() {
   function render() {
     const run = digest(S.events);
     const view = story({ model, scenario: S.scenario, run, mode: S.mode });
-    const was = S.run;
     S.run = run;
     S.view = view;
     const last = view.steps.findLastIndex((s) => s.ready);
@@ -143,61 +135,55 @@ function start() {
     if (S.mode === "live" && S.follow && S.step < run.reached && run.reached <= last) { shell.go(STEP_IDS[run.reached], "code"); return; }
     view.steps.forEach((st) => { const li = document.querySelector(`#steps [data-step="${st.id}"]`); li.dataset.waits = String(!!st.waits); });
     const step = view.steps[S.step];
-    renderStep(step, { mode: S.mode, act: { decide, decideDraft }, log: view.log });
+    renderStep(step, { mode: S.mode, act: { decide, decideDraft }, log: view.log, index: S.step });
     kpis(view, run);
-    drawPlay();
     drawMove();
     document.body.dataset.step = step.id;
-    // An approval goes on to the drafts after a beat, so the room sees the figures move first.
-    if (run.decision && !was?.decision && S.step === 3 && S.mode !== "live") {
-      clearTimeout(S.beat);
-      S.beat = setTimeout(() => { if (S.step === 3) goStep(4, "play"); }, BEAT_MS);
-    }
   }
 
   function kpis(view, run) {
     const k = view.kpis;
     for (const [name, v] of [["Rebate at stake", k.stake], ["Claim deadline", k.deadline]]) {
-      if (v) shell.setKpi(name, { value: v.value, was: v.was || undefined, note: v.note, tone: v.tone || "" });
+      if (v) shell.setKpi(name, { value: v.value, was: v.was || undefined, note: v.note, mark: !!run.decision });
     }
-    shell.setKpi("Detection → decision", { note: !S.clockOn ? "starts with the tip" : k.clockNote, tone: run.decision ? "decided" : "" });
+    shell.setKpi("Detection to decision", { note: !S.clockOn ? "starts with the tip" : k.clockNote });
     if (S.mode === "live") {
-      shell.setKpi("Session cost", { value: cents(run.cost?.eur || 0), note: `measured, ${MODEL_LABEL}`, tone: "" });
+      shell.setKpi("Session cost", { label: "Session cost", value: cents(run.cost?.eur || 0), note: `measured, ${labelOf(S.modelId)}` });
     } else {
-      // The page is written with the lead case's estimate; another case waits for its own.
-      const e = estimates.get(S.scenario.id);
-      if (e) shell.setKpi("Session cost", { value: `≈\u00a0${cents(e.eur)}`, note: "estimated for a live run", tone: "" });
-      else if (S.scenario.id !== UI.defaultScenario) shell.setKpi("Session cost", { value: "…", note: "estimated for a live run", tone: "" });
+      // A live run would cost: the page is written with the lead case's estimate; another case waits for its own.
+      const e = estimates.get(S.scenario.id)?.[DEFAULT_MODEL];
+      const value = e ? `≈ ${cents(e.eur)}` : S.scenario.id === UI.defaultScenario ? undefined : "…";
+      shell.setKpi("Session cost", { label: "A live run would cost", value, note: "this replay: €0" });
     }
   }
 
-  // ---- the bar that asks ------------------------------------------------------------------------------
-  /** What the bar under the story says and offers; the one action the page waits for draws the eye. */
+  // ---- the decision bar -------------------------------------------------------------------------------
+  /** What the bar says and offers; the one action the page waits for draws the eye. */
   function moveFor() {
     const v = S.view;
     const run = S.run;
     const here = v.steps[S.step];
     const next = v.steps[S.step + 1];
     const live = S.mode === "live";
-    const goTo = (i, label, extra = {}) => ({ id: "go", label, icon: i < S.step ? "chevron-left" : "chevron-right", onClick: () => goStep(i, "click"), ...extra });
+    const goTo = (i, label, extra = {}) => ({ id: "go", label, icon: i < S.step ? "chevron-left" : "chevron-right", onClick: () => goStep(i), ...extra });
     if (live && !run.end) {
       const wait = v.steps.findIndex((s) => s.waits);
-      if (wait >= 0 && wait !== S.step) return { tone: "move", lead: "Your turn.", text: `Claude waits for your ${wait === 3 ? "decision" : "approval"} in step ${wait + 1}.`, actions: [goTo(wait, `Go to step ${wait + 1}`, { attention: "now" })] };
+      if (wait >= 0 && wait !== S.step) return { tone: "move", text: `Claude waits for your ${wait === 3 ? "decision" : "approval"} in step ${wait + 1}.`, actions: [goTo(wait, `Go to step ${wait + 1}`, { attention: "now" })] };
       if (wait < 0) {
         const now = STEPS[Math.min(run.reached, 4)];
-        return { tone: "working", lead: "Claude is working.", text: `Step ${STEPS.indexOf(now) + 1}, ${now.label}: ${now.doing}. You are interacting with an AI system.`, actions: [{ id: "stop", label: "Stop the live run", icon: "stop", kind: "danger", onClick: () => S.live?.abort("You stopped the live run.") }] };
+        return { tone: "working", title: "Claude is working", text: `Step ${STEPS.indexOf(now) + 1}, ${now.label}: ${now.doing}.`, actions: [{ id: "stop", label: "Stop the live run", icon: "stop", kind: "secondary", onClick: () => S.live?.abort("You stopped the live run.") }] };
       }
     }
     if (live && run.end && !here.waits) {
       const ok = ["done", "no_findings"].includes(run.end.status);
-      return { tone: "done", lead: ok ? "Done." : "The live run stopped.", text: ok ? "Nothing was sent. Replay shows the simulation again." : `${v.ended?.text || "It ended early."} Start agent runs it again; Replay shows the simulation.`,
-        actions: [{ id: "replay", label: "Replay the simulation", icon: "refresh", kind: "secondary", onClick: () => { openCase(S.scenario); play(); } }] };
+      return { tone: "done", title: ok ? "Done" : "The live run stopped", text: ok ? "Nothing was sent. The simulation is one click away." : `${v.ended?.text || "It ended early."}`,
+        actions: [{ id: "replay", label: "Back to the simulation", icon: "refresh", kind: "secondary", onClick: () => openCase(S.scenario) }] };
     }
-    if (!run.options && !run.end && !live && S.events.length < 5) return { tone: "working", lead: "Starting.", text: "The agent reads the tip.", actions: [] };
+    if (!run.options && !run.end && !live && S.events.length < 5) return { tone: "working", title: "Starting", text: "The agent reads the tip.", actions: [] };
     if (here.waits && here.id === "propose") {
       const open = (run.options?.options || []).filter((o) => !run.rejected.includes(o.id));
       const pick = open.find((o) => o.recommended) || open.slice().sort((p, q) => p.total_cost_eur - q.total_cost_eur)[0] || null;
-      return { tone: "move", lead: "Your turn.", text: here.turn, actions: [pick
+      return { tone: "move", text: here.turn, actions: [pick
         ? { id: "approve-option", label: `Approve option ${pick.letter}`, icon: "check", attention: "now", onClick: () => decide(pick.id, "approved") }
         : { id: "accept-loss", label: "Accept the loss", icon: "check", attention: "now", onClick: () => decide("baseline", "approved") }] };
     }
@@ -205,39 +191,39 @@ function start() {
       const drafts = run.drafts;
       const open = drafts.filter((d) => (d.status || "pending") === "pending").length;
       const label = open === drafts.length ? (open === 2 ? "Approve both" : open === 1 ? "Approve the draft" : "Approve all") : `Approve the other ${count(open)}`;
-      return { tone: "move", lead: "Your turn.", text: here.turn, actions: [{ id: "approve-all", label, icon: "check", attention: "now", onClick: approveAll }] };
+      return { tone: "move", text: here.turn, actions: [{ id: "approve-all", label, icon: "check", attention: "now", onClick: approveAll }] };
     }
     if (here.id === "prepare" && !run.decision) {
-      return { tone: "move", lead: "Your turn.", text: "The agent drafts only for an option you approve. Decide in step 4 first.", actions: [goTo(3, "Back to step 4: Propose", { attention: "now" })] };
+      return { tone: "move", text: "The agent drafts only for an option you approve. Decide in step 4 first.", actions: [goTo(3, "Back to step 4: Propose", { attention: "now" })] };
     }
     if (next && next.ready) {
-      const text = `Next, step ${S.step + 2}: ${next.next}.`;
-      return P.on
-        ? { tone: "play", lead: "Playing.", text, actions: [goTo(S.step + 1, `Next: ${next.label}`)] }
-        : { tone: "move", lead: "Your turn.", text: `${text} Or press Play.`, actions: [goTo(S.step + 1, `Next: ${next.label}`, { attention: "nudge" })] };
+      const decided = here.id === "propose" && run.decision;
+      const text = decided ? `Decided. Next, step 5: ${next.next}.` : `Next, step ${S.step + 2}: ${next.next}.`;
+      return { tone: "move", text, actions: [goTo(S.step + 1, `Next: ${next.label}`, { attention: decided ? "now" : "nudge" })] };
     }
     if (!next || here.id === "prepare") {
-      const elapsed = run.decision ? document.querySelector('[data-vc-kpi="Detection → decision"] .kpi-value')?.textContent.trim() || "" : "";
+      const elapsed = run.decision ? document.querySelector('[data-vc-kpi="Detection to decision"] .vc-stat__value')?.textContent.trim() || "" : "";
       const accepted = run.decision?.option_id === "baseline";
-      return { tone: "done", lead: "Done.", text: `${elapsed ? `Tip to decision in ${elapsed}. ` : ""}${accepted ? "You accepted the loss; nothing goes to the supplier." : "Nothing was sent."}`,
-        actions: [{ id: "replay", label: "Replay", icon: "refresh", kind: "secondary", onClick: () => { openCase(S.scenario); play(); } }, { id: "cases", label: "Another case", icon: "chevron-down", kind: "ghost", onClick: () => shell.openCases() }] };
+      return { tone: "done", title: "Done", text: `${elapsed ? `Tip to decision in ${elapsed}. ` : ""}${accepted ? "You accepted the loss; nothing goes to the supplier." : "Nothing was sent."}`,
+        actions: [{ id: "cases", label: "Another case", icon: "chevron-down", kind: "secondary", onClick: () => shell.openCases() },
+          { id: "again", label: "Start this case again", icon: "refresh", kind: "ghost", onClick: () => openCase(S.scenario) }] };
     }
-    return { tone: "working", lead: "The agent is working.", text: `Step ${S.step + 2}, ${next.label}, opens when it is ready.`, actions: [] };
+    return { tone: "working", title: "The agent is working", text: `Step ${S.step + 2}, ${next.label}, opens when it is ready.`, actions: [] };
   }
 
   /** The bar, through the shell; then Vici's vc-attention on the action the page waits for: at once where
-   * the person decides or approves, after six quiet seconds where Next is all that is left. */
+   * the person decides or approves, after six quiet seconds where Next is all that is left. It only draws the
+   * eye: nothing presses the button but the person. */
   let idle = 0;
   function drawMove() {
     const m = moveFor();
-    shell.setMove({ ...m, actions: m.actions.map((a) => ({ ...a, attention: !!a.attention })) });
-    $("move-fill").hidden = !(m.tone === "play" && P.on);
+    shell.setMove({ ...m, title: m.title || "Your turn", actions: m.actions.map((a) => ({ ...a, attention: !!a.attention })) });
     const want = m.actions.find((a) => a.attention);
     const button = document.querySelector("#move [data-attention]");
     if (!button || !want) return;
     if (want.attention === "now") button.classList.add("vc-attention");
     else if (!button.classList.contains("vc-attention") && !idle) {
-      idle = setTimeout(() => { idle = 0; if (!P.on && !covered()) document.querySelector("#move [data-attention]")?.classList.add("vc-attention"); }, NUDGE_MS);
+      idle = setTimeout(() => { idle = 0; if (!covered()) document.querySelector("#move [data-attention]")?.classList.add("vc-attention"); }, NUDGE_MS);
     }
   }
   /** A click, a key or a scroll starts the six seconds again. */
@@ -247,99 +233,13 @@ function start() {
     if (moveFor().actions.find((a) => a.attention)?.attention === "nudge") document.querySelector("#move [data-attention]")?.classList.remove("vc-attention");
     drawMove();
   }
-  for (const t of ["pointerdown", "keydown", "wheel"]) document.addEventListener(t, () => { if (!P.on && S.view) requestAnimationFrame(quiet); }, { capture: true, passive: true });
+  for (const t of ["pointerdown", "keydown", "wheel"]) document.addEventListener(t, () => { if (S.view) requestAnimationFrame(quiet); }, { capture: true, passive: true });
+  const covered = () => !!document.querySelector("dialog[open]") || !$("case-menu").hidden;
 
-  // ---- Play: the steps go by themselves and hold where the person acts --------------------------------
-  const finished = () => !!S.view && S.step === 4 && !S.view.steps[4].waits && !!S.run?.decision && !!S.run?.summary;
-  const covered = () => !!document.querySelector("dialog[open]") || !$("scenario-menu").hidden;
-
-  function play() {
-    if (S.mode === "live") return;
-    if (finished()) { openCase(S.scenario); }
-    P.on = true;
-    P.last = 0;
-    startClock();
-    drawPlay();
-    drawMove();
-    if (!P.raf) P.raf = requestAnimationFrame(frame);
-  }
-
-  function pause() {
-    if (!P.on) return;
-    P.on = false;
-    cancelAnimationFrame(P.raf);
-    P.raf = 0;
-    fill(0);
-    drawPlay();
-    drawMove();
-  }
-
-  function frame(now) {
-    P.raf = 0;
-    if (!P.on) return;
-    // Time away from the tab, or a slow frame, does not count.
-    const dt = P.last ? Math.min(now - P.last, 100) : 0;
-    P.last = now;
-    if (S.view) {
-      if (P.step !== S.step) Object.assign(P, { step: S.step, at: 0 });
-      const step = S.view.steps[S.step];
-      const next = S.view.steps[S.step + 1];
-      const holding = step.waits || (S.step === 3 && !!S.run?.decision && S.mode !== "live");
-      if (holding) {
-        P.at = 0;
-      } else if (!next) {
-        // The last step: once the story is over the button offers Replay at once; until then it is read.
-        if (finished()) { fill(0); pause(); return; }
-        if (!covered()) P.at += dt;
-        if (P.at >= step.read) { fill(0); pause(); return; }
-      } else if (next.ready && !covered()) {
-        P.at += dt;
-        if (P.at >= step.read) {
-          goStep(S.step + 1, "play");
-          P.raf = requestAnimationFrame(frame);
-          return;
-        }
-      }
-      fill(holding ? 0 : P.at / step.read);
-      const left = Math.max(1, Math.ceil((step.read - P.at) / 1000));
-      const words = !holding && next?.ready ? `in ${left} s` : "";
-      if ($("move-note").textContent !== words) $("move-note").textContent = words;
-    }
-    P.raf = requestAnimationFrame(frame);
-  }
-
-  /** How far the current step is read: the rail to the next step and the bar's line fill with it. */
-  function fill(p) {
-    const v = Math.max(0, Math.min(1, p)).toFixed(4);
-    document.querySelectorAll("#steps .vc-step").forEach((li, i) => li.style.setProperty("--vc-step-fill", i === S.step ? v : "0"));
-    $("move-fill").style.setProperty("--fill", v);
-    if (p === 0) $("move-note").textContent = "";
-  }
-
-  /** Play, Pause or Replay; in a live run the page follows the agent, so Stop in the bar takes Play's place. */
-  function drawPlay() {
-    const b = $("play");
-    b.hidden = S.mode === "live";
-    const state = P.on ? "pause" : finished() ? "replay" : "play";
-    if (b.dataset.state === state) return;
-    b.dataset.state = state;
-    b.querySelector(".vc-icon").className = `vc-icon vc-icon--${state === "pause" ? "pause" : state === "replay" ? "refresh" : "play"}`;
-    $("play-text").textContent = state === "pause" ? "Pause" : state === "replay" ? "Replay" : "Play";
-  }
-  $("play").addEventListener("click", () => (P.on ? pause() : play()));
-
-  function goStep(i, how) {
+  function goStep(i) {
     const id = STEP_IDS[Math.max(0, Math.min(4, i))];
-    if (!shell.go(id, how)) render();
+    if (!shell.go(id, "click")) render();
   }
-  // A presentation clicker sends PageDown and PageUp, or the arrow keys the shell already reads.
-  document.addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select")) return;
-    if (e.key === "PageDown") goStep(S.step + 1, "key");
-    else if (e.key === "PageUp") goStep(S.step - 1, "key");
-    else return;
-    e.preventDefault();
-  });
 
   // ---- the person's decisions, on the bus as the agent and the player expect them -------------------
   function decide(optionId, decision) {
@@ -358,11 +258,11 @@ function start() {
   }
 
   // ---- a live run on the visitor's key ----------------------------------------------------------------
-  async function startLive() {
-    pause();
+  async function startLive({ modelId = DEFAULT_MODEL, capEur } = {}) {
     stopRun();
     const live = await import("./live.js");
     S.mode = "live";
+    S.modelId = modelId;
     S.events = [];
     // The simulation's run is gone: the page starts at step 1 and follows the agent from there.
     S.run = null;
@@ -370,44 +270,43 @@ function start() {
     S.runId = newRunId();
     shell.setMode("live");
     bus.beginRun({ run_id: S.runId, mode: "live" });
-    bus.emit("run_start", { run_id: S.runId, mode: "live", entry: "scenario", scenario_id: S.scenario.id, title: S.scenario.title, seed: S.scenario.seed, model: DEFAULT_MODEL, model_label: MODEL_LABEL });
+    bus.emit("run_start", { run_id: S.runId, mode: "live", entry: "scenario", scenario_id: S.scenario.id, title: S.scenario.title, seed: S.scenario.seed, model: modelId, model_label: labelOf(modelId) });
     clock.reset();
     S.clockOn = false;
     startClock();
     S.step = 0;
     shell.go(STEP_IDS[0], "code");
     shell.announce("The live run started. You are interacting with an AI system.");
-    $("agent-note").textContent = "Claude, live on your key";
     S.live = live.startLive({
       scenario: S.scenario,
+      modelId,
+      capEur,
       onEnd: () => schedule(),
       onWebSearchOff: () => bus.emit("notice", { level: "warn", text: "Web search is switched off for this key's organisation, so the agent can confirm less on its own." })
     });
     render();
   }
 
-  // ---- the session-cost estimate, worked out in a worker for every case -------------------------------
+  // ---- the live-run estimate, worked out in a worker for every case and model ---------------------------
   function estimateAll() {
     const order = [S.scenario, ...CASES.filter((c) => c !== S.scenario)];
     try {
       const w = new Worker(new URL("./estimate-worker.js", import.meta.url), { type: "module" });
       w.onmessage = ({ data }) => {
         if (data.error) return console.warn("[Rebate Hunter] estimate:", data.error);
-        estimates.set(data.id, data);
+        estimates.set(data.id, data.models);
         fillEstimate();
+        shell.refreshLive();
         schedule();
       };
-      w.postMessage({ world: window.WORLD, referenceCases: window.REFERENCE_CASES, scripts: SCRIPTS, scenarios: order, today: new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) });
+      w.postMessage({ world: window.WORLD, referenceCases: window.REFERENCE_CASES, scripts: SCRIPTS, scenarios: order, models: MODELS.map((m) => m.id), today: new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) });
     } catch (err) {
       console.warn("[Rebate Hunter] no estimate worker:", err);
     }
   }
   function fillEstimate() {
-    const e = estimates.get(S.scenario.id);
-    const lead = estimates.get(UI.defaultScenario);
-    for (const el of document.querySelectorAll('[data-fig="estimate"]')) if (e) el.textContent = cents(e.eur);
+    const lead = estimates.get(UI.defaultScenario)?.[DEFAULT_MODEL];
     for (const el of document.querySelectorAll('[data-fig="lead-estimate"]')) if (lead) el.textContent = cents(lead.eur);
-    for (const el of document.querySelectorAll('[data-fig="model"]')) el.textContent = MODEL_LABEL;
   }
 
   // ---- the guide: the lead case's figures, from the same run the page shows ---------------------------
@@ -431,20 +330,15 @@ function start() {
     document.querySelectorAll("#guide [data-fig]").forEach((el) => { const x = figs[el.dataset.fig]; if (x !== undefined && x !== null && x !== "") el.textContent = x; });
   }
 
-  // The guide holds Play: the first time it closes Play starts, unless a link asked for a step; later
-  // only its Start button plays.
-  let firstClose = guide.open;
-  guide.addEventListener("vc:guideclose", (e) => {
+  // The clock starts when the guide closes, with the tip on screen. Closing the guide moves nothing.
+  guide.addEventListener("vc:guideclose", () => {
     startClock();
-    const done = e.detail?.returnValue === "done";
-    if (S.mode !== "live" && ((firstClose && !asked) || done)) play();
-    firstClose = false;
-    if (document.activeElement === document.body) $("story").focus({ preventScroll: true });
+    if (document.activeElement === document.body) $("main").focus({ preventScroll: true });
   });
 
   // ---- go -----------------------------------------------------------------------------------------------
   const first = CASES.find((c) => slugOf(c) === getParam("case")) || CASES.find((c) => c.id === UI.defaultScenario) || CASES[0];
-  let asked = STEP_IDS.includes(getParam("step")) ? getParam("step") : null;
+  const asked = STEP_IDS.includes(getParam("step")) ? getParam("step") : null;
   openCase(first);
   estimateAll();
   rested().then(() => {
@@ -453,9 +347,11 @@ function start() {
     // run on screen when that is the lead case (tests/docs.mjs checks the written ones against the engine).
     if (first.id === UI.defaultScenario) fillGuide(S.view, S.run);
     fillEstimate();
-    // A link to a step opens it, paused, once the run has come that far, or the furthest step it reached.
-    if (asked) goStep(Math.min(STEP_IDS.indexOf(asked), S.view.steps.findLastIndex((st) => st.ready)), "code");
-    if (!guide.open && !asked) play();
+    // A link to a step opens it once the run has come that far, or the furthest step it reached.
+    if (asked) {
+      const i = Math.min(STEP_IDS.indexOf(asked), S.view.steps.findLastIndex((st) => st.ready));
+      shell.go(STEP_IDS[i], "code");
+    }
     document.documentElement.dataset.boot = "ready";
     $("boot").dataset.state = "done";
     setTimeout(() => $("boot")?.remove(), 400);
