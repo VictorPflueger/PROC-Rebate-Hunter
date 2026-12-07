@@ -11,10 +11,10 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
   EXPECT: PAGE OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=cbb4cfb886b43b725e56940cd302d0b311a9c83dcc82a05ce768cb9f82a528ac; exit=0; EXPECT=matched; output-sha256=c385fa7c2d422dbcf4c7ed44ce32ada63a5fdb4661b1457d4b385d9e1c528778; output-bytes=317; shell=/bin/sh; cwd=/home/user/PROC-Rebate-Hunter; path=84613eccf05d/16 entries
 
-- [ ] G2: the prototype's own 13 suites, brought to 2.0, all pass with Vici's checks required
+- [x] G2: the prototype's own 13 suites, brought to 2.0, all pass with Vici's checks required
   CHECK: NODE_PATH=/opt/node22/lib/node_modules node tests/run-all.mjs --require-vici
   EXPECT: ALL SUITES PASSED (13 of 13)
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d1b14801d9afaf554d541e2376b64cdbc269ee5abf3a708ebcc7cf585d153a9c; exit=0; EXPECT=matched; output-sha256=738e6c9e93e6fe6c531b29896a77946f9b25f7b64e5d4c1526de2d59a1dbb56b; output-bytes=37966; shell=/bin/sh; cwd=/home/user/PROC-Rebate-Hunter; path=84613eccf05d/16 entries
 
 - [x] G3: no test file, suite or case of 8.0.0 was deleted or skipped (Play's case replaced, with its reason)
   CHECK: node history/no-test-dropped.mjs
@@ -46,10 +46,10 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
   EXPECT: GUIDE BEHAVIOUR OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7197b20bcd8b1d80fac4e3bad54787c80b8403d09bd9e8da8804aaaae7146731; exit=0; EXPECT=matched; output-sha256=66c963a4e2142900a64d7ccc7d2018ec66268c0f3d5f3f879075c927c42ce230; output-bytes=148; shell=/bin/sh; cwd=/home/user/PROC-Rebate-Hunter; path=84613eccf05d/16 entries
 
-- [ ] G9: the page icon is the card's icon, search, as the website's card gives it
+- [x] G9: the page icon is the card's icon, search, as the website's card gives it
   CHECK: node tests/page-icon.mjs
   EXPECT: The page icon matches Rebate Hunter's card on the website.
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d7be80f826d63f8d598b5f505798c04058910545f4139302621b63ba7da6d990; exit=0; EXPECT=matched; output-sha256=29dd5bdd21d2b0a01cab15117bf6f70ceee2205d03cb9e01f8dbbfd684217c5d; output-bytes=901; shell=/bin/sh; cwd=/home/user/PROC-Rebate-Hunter; path=84613eccf05d/16 entries
 
 - [x] G10: README, DEMO_SCRIPT and the guide agree with the engine, and name version 9.0.0
   CHECK: node tests/docs.mjs
@@ -65,8 +65,8 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
 - [x] G13: screenshots at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are on the pull request
   EVIDENCE: history/screenshots/propose-{1920x1080,1280x720,375}-{light,dark}.png, the lead case at Propose, embedded in the pull request's description.
 
-- [ ] G14: CI is green on the pull request's head commit
-  EVIDENCE: pending
+- [x] G14: CI is green on the pull request's head commit
+  EVIDENCE: PR #6, commit bae67ca: both check runs "Case, engine, story, Vici's checks, lean, docs, and the presenter in Chromium" completed with success (2026-12-07). The commit that records this evidence changes only this file and is checked again before the merge.
 
 - [ ] G15: merged by hand; GitHub Pages serves 9.0.0 and the Cisco case plays on the live site
   CHECK: NODE_PATH=/opt/node22/lib/node_modules node tests/live_site.mjs
