@@ -4,7 +4,7 @@ export const APP = {
   id: "rh",
   name: "Rebate Hunter",
   fullName: "Procurement Rebate Hunter",
-  version: "8.0.0"
+  version: "9.0.0"
 };
 
 export const ANTHROPIC = {

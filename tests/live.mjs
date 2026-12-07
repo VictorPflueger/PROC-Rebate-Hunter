@@ -3,14 +3,15 @@
 // protocol rules the live agent follows: headers, the tools, every assistant turn passed back unchanged,
 // every tool_use answered first. The page may reach api.anthropic.com alone; every other request is
 // blocked and fails the case.
-//   full     Cisco end to end: Start agent, the key checked and kept in this tab, LIVE and the AI
-//            notice, the steps opening as the agent reaches them, a pause_turn with web searches, GLEIF
+//   full     Cisco end to end: Run it live, Vici's live dialog (key, model, cap, agreement), the key
+//            checked and kept in the page's memory alone (no storage), LIVE and the AI notice, the bar
+//            offering each step the agent reaches while the page stays where the presenter is, a pause_turn with web searches, GLEIF
 //            refused without a request (the page connects to the model API only), a verified alert,
 //            €0 on the first count then €2.14M, option B rejected and option A approved from the page,
 //            two drafts approved, the summary, Done with nothing sent, the session cost measured to the
 //            cent from the stand-in's usage
 //   stop     Stop the live run while a call is in flight: the run ends, the bar says so and offers
-//            Replay, which brings the simulation back
+//            Back to the simulation, which brings it back
 //   badkey   a key the API rejects (401): the dialog says so, no run starts, no message is sent
 // Usage: node tests/live.mjs [case…]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -64,14 +65,24 @@ async function newPage(fake, { models = "ok" } = {}) {
 }
 
 async function startLive(page) {
-  await page.click("#start");
-  await page.waitForSelector("#start-dialog[open]");
-  await page.fill("#key-input", MOCK_KEY);
-  await page.click("#start-live");
+  await page.click("#run-live");
+  await page.waitForSelector("#live[open]");
+  await page.fill("#live-key", MOCK_KEY);
+  await page.check("#live-ack");
+  await page.click("#live-start");
+}
+/** The page never follows the agent by itself: wait until the bar offers step n, check the page has not moved, go there. */
+async function goWhenOffered(page, n, problems, timeout = 30000) {
+  const offer = `Go to step ${n}`;
+  await page.waitForFunction((o) => [...document.querySelectorAll("#move button")].some((b) => b.innerText.includes(o)), offer, { timeout });
+  const here = await page.evaluate(() => [...document.querySelectorAll("#steps .vc-step")].findIndex((li) => li.classList.contains("vc-step--current")) + 1);
+  if (here === n) problems.push(`the page moved to step ${n} by itself`);
+  await page.click(`#move button:has-text("${offer}")`);
+  await page.waitForFunction((k) => [...document.querySelectorAll("#steps .vc-step")].findIndex((li) => li.classList.contains("vc-step--current")) + 1 === k, n, { timeout: 5000 });
 }
 
 const bar = (page) => page.evaluate(() => ({ text: document.querySelector("#move").innerText.replace(/\s+/g, " ").trim(), tone: document.querySelector("#move").dataset.tone, attention: [...document.querySelectorAll("#move button.vc-attention")].map((b) => b.innerText.trim()) }));
-const tile = (page, name) => page.evaluate((n) => document.querySelector(`[data-vc-kpi="${n}"] .kpi-value`).innerText.replace(/\s+/g, " ").trim(), name);
+const tile = (page, name) => page.evaluate((n) => { const v = document.querySelector(`[data-vc-kpi="${n}"] .vc-stat__value`).cloneNode(true); v.querySelectorAll(".vc-stat__was").forEach((x) => x.remove()); v.querySelectorAll(".vc-stat__unit").forEach((x) => x.prepend(" ")); return v.textContent.replace(/\s+/g, " ").trim(); }, name);
 const usage = (o = {}) => ({ input_tokens: 600, cache_creation_input_tokens: 0, cache_read_input_tokens: 9000, output_tokens: 420, ...o });
 const safeJson = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const lastResults = (req) => {
@@ -185,20 +196,28 @@ if (run("full")) {
   try {
     await startLive(page);
     await page.waitForFunction(() => document.querySelector("#mode-text")?.textContent === "LIVE", null, { timeout: 10000 });
-    const stored = await page.evaluate((k) => ({ session: sessionStorage.getItem(k), local: Object.keys(localStorage).filter((x) => /key/i.test(x)) }), KEYS.apiKey);
-    if (stored.session !== MOCK_KEY || stored.local.length) problems.push(`the key is not kept in this tab alone (${JSON.stringify(stored)})`);
+    // Vici: Nothing is kept. The key lives in the page's memory alone: in no storage, under no name.
+    const stored = await page.evaluate((key) => {
+      const all = (st) => Object.keys(st).map((k) => [k, st.getItem(k)]);
+      const entries = [...all(sessionStorage), ...all(localStorage)];
+      return { keys: entries.map(([k]) => k), holding: entries.filter(([, v]) => String(v).includes(key)).map(([k]) => k), cookie: document.cookie };
+    }, MOCK_KEY);
+    if (stored.holding.length || stored.cookie.includes(MOCK_KEY) || stored.keys.includes(KEYS.apiKey)) problems.push(`the key is kept in storage (${JSON.stringify(stored)})`);
+    const extra = stored.keys.filter((k) => !["vc-theme", "vc-guide", "rh.lang"].includes(k));
+    if (extra.length) problems.push(`the page keeps more than the theme, the language and the guide: ${extra.join(", ")}`);
     const working = await bar(page);
-    if (!/You are interacting with an AI system/.test(working.text) && !/Your turn/.test(working.text)) problems.push(`while the agent works the bar reads "${working.text}"`);
-    if (!(await page.isVisible(".talk-track .ai-notice"))) problems.push("the AI notice is not beside Start agent during the run");
-    // The decision: the page follows the agent to Propose and asks.
-    await page.waitForFunction(() => document.querySelector("#steps .vc-step--current")?.dataset.step === "propose" && /^Your turn/.test(document.querySelector("#move").innerText), null, { timeout: 30000 });
+    if (!/^Claude is working/.test(working.text) || !/Stop the live run/.test(working.text)) problems.push(`while the agent works the bar reads "${working.text}"`);
+    if (!(await page.isVisible(".head-actions .vc-tag--feature"))) problems.push("the AI notice is not beside Run it live during the run");
+    // The decision: the bar offers step 4 once the agent asks; the page goes there only when the presenter does.
+    await goWhenOffered(page, 4, problems);
+    await page.waitForFunction(() => /^Your turn/.test(document.querySelector("#move").innerText), null, { timeout: 10000 });
     await page.screenshot({ path: path.join(OUT, "live-decision.png") });
     const ask = await bar(page);
     if (!ask.attention.includes("Approve option A")) problems.push(`at the decision the bar holds ${JSON.stringify(ask.attention)}`);
     const tiles = [await tile(page, "Rebate at stake"), await tile(page, "Claim deadline")];
     if (tiles.join("|") !== "€2.14M|31 days") problems.push(`the tiles read ${tiles.join(", ")}`);
     await page.click("#steps .vc-step:nth-child(3) .vc-step__button");
-    const calc = await page.evaluate(() => document.querySelector("#story").innerText);
+    const calc = await page.evaluate(() => document.querySelector("main").innerText);
     if (!/From €0 on the first count to €2\.14M at stake/.test(calc)) problems.push("Calculate does not tell €0 → €2.14M");
     if (!/Claude, live on your key/.test(calc)) problems.push("the agent's words are not marked as live");
     await page.click("#steps .vc-step:nth-child(4) .vc-step__button");
@@ -206,14 +225,15 @@ if (run("full")) {
     await page.waitForFunction(() => document.querySelector('[data-option="V2"]')?.dataset.state === "rejected", null, { timeout: 10000 });
     await page.waitForTimeout(400);
     await page.click("#move button.vc-attention");
-    // The drafts: the page follows the agent to Prepare.
+    // The drafts: the bar offers step 5 once the agent has drafted; the presenter goes there.
+    await goWhenOffered(page, 5, problems);
     await page.waitForFunction(() => document.querySelectorAll(".draft[data-status='pending']").length === 2 && /^Your turn/.test(document.querySelector("#move").innerText), null, { timeout: 30000 });
     const drafts = await bar(page);
     if (!drafts.attention.includes("Approve both")) problems.push(`with the drafts the bar holds ${JSON.stringify(drafts.attention)}`);
     const memo = await page.evaluate(() => document.querySelectorAll(".draft")[1]?.innerText || "");
     if (/CISCO|10003|RA-CISCO|KONZS/.test(memo)) problems.push(`a draft shows record ids: ${memo.slice(0, 120)}`);
     await page.click("#move button.vc-attention");
-    await page.waitForFunction(() => /^Done\./.test(document.querySelector("#move").innerText), null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#move-title").textContent.trim() === "Done", null, { timeout: 30000 });
     await page.screenshot({ path: path.join(OUT, "live-done.png") });
     const done = await bar(page);
     if (!/Nothing was sent/.test(done.text)) problems.push(`the end reads "${done.text}"`);
@@ -222,7 +242,7 @@ if (run("full")) {
     for (const s of script) if (s.usage) { const u = s.usage; usd += u.input_tokens * 2 / 1e6 + u.cache_creation_input_tokens * 2.5 / 1e6 + u.cache_read_input_tokens * 0.1 / 1e6 + u.output_tokens * 10 / 1e6 + (u.web_search_requests || 0) * 0.01; }
     const want = `€${(usd * 0.894).toFixed(2)}`;
     const cost = await tile(page, "Session cost");
-    const note = await page.evaluate(() => document.querySelector('[data-vc-kpi="Session cost"] .kpi-note').textContent);
+    const note = await page.evaluate(() => document.querySelector('[data-vc-kpi="Session cost"] .vc-stat__note').textContent);
     if (cost !== want || !/measured/.test(note)) problems.push(`the session cost reads ${cost} (${note}), the stand-in's usage makes ${want}`);
     const log = await page.evaluate(() => { const l = document.querySelector(".log"); if (l) l.open = true; return [...document.querySelectorAll(".log li")].map((li) => li.innerText); });
     if (log.length < 4 || !/rejected option B/.test(log.join(" ")) || !/approved option A/.test(log.join(" "))) problems.push(`the decision log reads ${JSON.stringify(log)}`);
@@ -231,7 +251,7 @@ if (run("full")) {
     problems.push(`the run did not complete: ${String(e.message || e).split("\n")[0]}`);
     await page.screenshot({ path: path.join(OUT, "live-full-failed.png") }).catch(() => {});
   }
-  finish("full", t, fake, problems, "Cisco live: key in this tab, LIVE, steps follow the agent, GLEIF refused without a request, €0 then €2.14M, B rejected, A approved, both drafts approved, nothing sent, cost measured");
+  finish("full", t, fake, problems, "Cisco live: key in memory only, LIVE, the bar offers each step the agent reaches and the page waits for the presenter, GLEIF refused without a request, €0 then €2.14M, B rejected, A approved, both drafts approved, nothing sent, cost measured");
   await t.context.close();
 }
 
@@ -254,15 +274,15 @@ if (run("stop")) {
     await page.click('#move button:has-text("Stop the live run")');
     await page.waitForFunction(() => /stopped/i.test(document.querySelector("#move").innerText), null, { timeout: 10000 });
     const stopped = await bar(page);
-    if (!/Replay/.test(stopped.text)) problems.push(`after Stop the bar reads "${stopped.text}"`);
+    if (!/Back to the simulation/.test(stopped.text)) problems.push(`after Stop the bar reads "${stopped.text}"`);
     await page.waitForTimeout(8500);
     if (/too late/.test(await page.evaluate(() => document.body.innerText))) problems.push("an answer after Stop still appeared");
-    await page.click('#move button:has-text("Replay")');
+    await page.click('#move button:has-text("Back to the simulation")');
     await page.waitForFunction(() => document.querySelector("#mode-text")?.textContent === "SIMULATION", null, { timeout: 10000 });
   } catch (e) {
     problems.push(`Stop did not work: ${String(e.message || e).split("\n")[0]}`);
   }
-  finish("stop", t, fake, problems, "Stop ends the live run mid-call, nothing after it appears, Replay brings back the simulation");
+  finish("stop", t, fake, problems, "Stop ends the live run mid-call, nothing after it appears, Back to the simulation brings it back");
   await t.context.close();
 }
 
@@ -273,10 +293,10 @@ if (run("badkey")) {
   const { page } = t;
   const problems = [];
   await startLive(page);
-  await page.waitForFunction(() => !document.querySelector("#key-error").hidden, null, { timeout: 10000 }).catch(() => problems.push("no error under the key"));
-  const error = await page.evaluate(() => document.querySelector("#key-error").innerText);
+  await page.waitForFunction(() => !document.querySelector("#live-key-error").hidden, null, { timeout: 10000 }).catch(() => problems.push("no error under the key"));
+  const error = await page.evaluate(() => document.querySelector("#live-key-error").innerText);
   if (!/rejected this key \(401\)/.test(error)) problems.push(`the dialog says "${error}"`);
-  if (!(await page.evaluate(() => document.querySelector("#start-dialog").open))) problems.push("the dialog closed");
+  if (!(await page.evaluate(() => document.querySelector("#live").open))) problems.push("the dialog closed");
   if ((await page.evaluate(() => document.querySelector("#mode-text").textContent)) !== "SIMULATION") problems.push("a live run started");
   if (fake.requests.length) problems.push(`${fake.requests.length} messages were sent with a rejected key`);
   finish("badkey", t, null, problems, "a rejected key is named in the dialog, and no run starts");

@@ -6,7 +6,8 @@
 //             "undefined" or "NaN" in any word; the key figures are the engine's before and after the
 //             decision; the drafts open only with a decision; the page waits where the person acts
 //   lead      the Cisco case: €0 on the first count, €2.14M at stake, option A for €17,100, 31 days
-//   pace      Play reads a step for 7 to 14 seconds, by its words
+//   claim     every step has a claim with its figure marked, a caption, no reading time (nothing advances
+//             by itself) and, where the person acts, an ask of 75 characters at most
 //   cost      the live-run estimate is a few cents for every case, Cisco's about €0.14
 // Usage: node tests/story.mjs
 import assert from "node:assert/strict";
@@ -25,7 +26,7 @@ globalThis.REFERENCE_CASES = REFERENCE_CASES;
 const mod = (p) => import(pathToFileURL(path.join(APP_ROOT, p)).href);
 const { getModel } = await mod("js/world.js");
 const { simulateRebate } = await mod("js/rebate.js");
-const { plain, eur, nicknames } = await mod("js/plain.js");
+const { plain, eur, nicknames, millions } = await mod("js/plain.js");
 const { digest, estimates, STEP_IDS } = await mod("js/run.js");
 const { story, slugOf, caseList } = await mod("js/story.js");
 const { playHeadless } = await mod("js/headless.js");
@@ -105,11 +106,15 @@ for (const sc of SCENARIOS) {
     assert.equal(v.steps.length, 5, where);
     for (const s of v.steps) {
       screens += 1;
-      const words = textOf([s.title, s.lead, s.card, stageText(s.stage), s.agent, s.turn]);
+      const words = textOf([s.title, s.lead, s.claim, s.caption, s.card, stageText(s.stage), s.agent, s.turn]);
       assert.ok(s.title && s.lead, `${where}, ${s.id}: a title and a lead`);
       assert.doesNotMatch(words, ID, `${where}, ${s.id}: a record id on screen`);
       assert.doesNotMatch(words, BROKEN, `${where}, ${s.id}: broken words`);
-      assert.ok(s.read >= 7000 && s.read <= 14000, `${where}, ${s.id}: Play reads it for ${s.read} ms`);
+      assert.ok(s.claim && s.claim.text && s.claim.mark && s.claim.text.includes(s.claim.mark), `${where}, ${s.id}: a claim with its figure marked (${JSON.stringify(s.claim)})`);
+      assert.ok(s.claim.text.length <= 56, `${where}, ${s.id}: the claim stays short, two lines at most at 1280 px (${s.claim.text.length} characters)`);
+      assert.ok(s.caption && s.caption.length <= 90, `${where}, ${s.id}: a caption for the exhibit (${s.caption})`);
+      if (s.turn) assert.ok(s.turn.length <= 75, `${where}, ${s.id}: the decision bar asks in 75 characters at most (${s.turn.length}: ${s.turn})`);
+      assert.equal(s.read, undefined, `${where}, ${s.id}: no reading time, nothing advances by itself`);
     }
     // Before the decision: the engine's stake and deadline, Propose waits, the drafts are closed.
     const before = digest(events.slice(0, events.findIndex((e) => e.type === "option_decision")));
@@ -150,6 +155,59 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   assert.equal(slugOf(lead), "cisco-acquisitions");
   assert.equal(caseList(SCENARIOS).length, 6);
   ok("lead: Cisco, the biggest stake: €0 on the first count, €2.14M at stake, 31 days, option A for €17,100, Splunk found by the agent");
+}
+
+// ---- words: what the claim says after a rejection and after an approval -----------------------------
+{
+  const events = await playHeadless(SIM_RUNS[lead.id], lead.id);
+  const before = digest(events.slice(0, events.findIndex((e) => e.type === "option_decision")));
+  const [a, b] = before.options.options;
+  const rejected = story({ model, scenario: lead, run: { ...before, rejected: [a.id] }, mode: "simulation" });
+  assert.match(rejected.steps[3].claim.text, new RegExp(`^Option ${b.letter} for `), "after rejecting A the claim offers the next option");
+  assert.doesNotMatch(rejected.steps[3].claim.text, new RegExp(`^Option ${a.letter} `), "the rejected option leaves the claim");
+  assert.match(rejected.steps[3].turn, new RegExp(`^Approve option ${b.letter} for €`), "the bar names the next option and its cost");
+  const none = story({ model, scenario: lead, run: { ...before, rejected: before.options.options.map((o) => o.id) }, mode: "simulation" });
+  assert.match(none.steps[3].claim.text, /^You rejected all three options/);
+  const after = story({ model, scenario: lead, run: digest(events), mode: "simulation" });
+  assert.match(after.steps[3].claim.text, /^You approved option A: €2\.14M to claim$/, "approval says to claim, not claimed");
+  assert.equal(after.kpis.deadline.value, "In time");
+  assert.equal(after.kpis.stake.note, "left with option A");
+  assert.equal(millions("no (lists Apex only from €5,000,000)"), "no (lists Apex only from €5M)");
+  assert.equal(millions("€1,048,000 and €740,130"), "€1.05M and €740,130");
+  assert.equal(millions("owes €1,020,000, 2 % of €51M"), "owes €1.02M, 2 % of €51M");
+  for (const sc of SCENARIOS) {
+    const all = JSON.stringify(story({ model, scenario: sc, run: digest(await playHeadless(SIM_RUNS[sc.id], sc.id)), mode: "simulation" }).steps);
+    assert.doesNotMatch(all, /€\d[\d.,]*m\b/, `${sc.short}: millions written €50M, as everywhere on the page`);
+    assert.doesNotMatch(all, /€\d+\.\d?0M\b|€\d{2,}\.\d{2}M\b/, `${sc.short}: no €48.00M, €52.40M or €24.67M`);
+    assert.doesNotMatch(all.replace(/"body":"[^"]*"/g, ""), /\boutbox\b/i, `${sc.short}: the page calls the outbox step 5`);
+    const steps = JSON.parse(all);
+    for (const d of steps[4].card?.drafts || []) { d.body = ""; d.subject = ""; }
+    // The report's own line, "lists Apex only from €5,000,000", is written out by the view (millions()).
+    const hit = JSON.stringify(steps).replace(/"listed_text":"[^"]*"/g, "").match(/.{80}€\d{1,3}(?:,\d{3}){2,}(?!\d|,\d).{40}/);
+    assert.ok(!hit, `${sc.short}: a million and more reads €1.05M outside the letters: ${hit?.[0]}`);
+  }
+  ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time; millions read €50M in every case");
+}
+
+// ---- letters: every text the scripts write reads cleanly once account numbers become names --------------
+{
+  const texts = [];
+  const walk = (x) => { if (typeof x === "string") { if (/\d{5}/.test(x)) texts.push(x); } else if (x && typeof x === "object") Object.values(x).forEach(walk); };
+  walk(SIM_RUNS);
+  let n = 0;
+  for (const t of texts) {
+    const out = plain(t, { model });
+    n += 1;
+    assert.doesNotMatch(out, /\b[Vv]endor the\b|\bthe the\b|\b(?:a|the|look-alike) the account/, `a garbled phrase: ${out.slice(0, 160)}`);
+    const twice = out.match(/\b([A-Z][\w-]+(?: [A-Z][\w-]+)+) \1\b/);
+    assert.ok(!twice, `a name twice in a row, "${twice?.[0]}": ${out.slice(0, 160)}`);
+    for (const list of out.match(/accounts of ([^.;:]+)/g) || []) {
+      const names = list.replace(/^accounts of /, "").split(/, | and /).map((x) => x.trim());
+      assert.equal(new Set(names).size, names.length, `the same name twice in one list: ${list}`);
+    }
+  }
+  assert.ok(n >= 10, `${n} script texts with account numbers`);
+  ok(`letters: ${n} script texts with account numbers read cleanly: no "Vendor the", no name twice, no list naming one account twice`);
 }
 
 // ---- cost: the live-run estimate -------------------------------------------------------------------

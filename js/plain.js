@@ -6,16 +6,21 @@ import { shortName } from "./board_data.js";
 
 const nf0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nfM = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
 /** €2.14M, €437,500, €17,100: millions with two decimals, smaller amounts to the euro. */
 export function eur(value) {
   const v = Number(value) || 0;
   const a = Math.abs(v);
   const sign = v < 0 ? "−" : "";
-  return a >= 1e6 ? `${sign}€${nf2.format(a / 1e6)}M` : `${sign}€${nf0.format(Math.round(a))}`;
+  return a >= 1e6 ? `${sign}€${nfM.format(a / 1e6)}M` : `${sign}€${nf0.format(Math.round(a))}`;
 }
 /** €1,048,000: every euro. */
 export const eurFull = (value) => `€${nf0.format(Math.round(Number(value) || 0))}`;
+/** On the exhibits a million and more reads as the claim writes it, €1.05M; below, every euro. Letters keep every euro. */
+export const money = (value) => (Math.abs(Number(value) || 0) >= 1e6 ? eur(value) : eurFull(value));
+/** "€5,000,000" in a sentence written as the page writes millions, "€5M". */
+export const millions = (text) => String(text).replace(/€(\d{1,3}(?:,\d{3}){2,})(?!\d|,\d)/g, (all, n) => eur(Number(n.replace(/,/g, ""))));
 /** €52.4M, €50M: spend and thresholds, one decimal at most. */
 export const eurSpend = (value) => `€${(Number(value) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 1 })}M`;
 /** €0.21: small amounts with cents. */
@@ -44,7 +49,8 @@ export function nicknames(model, vendorIds) {
   return full.map((n, i) => {
     const clash = groups.has(first[i].toLowerCase()) || first.filter((f) => f === first[i]).length > 1;
     return clash ? n.split(/\s+/).slice(0, 2).join(" ") : first[i];
-  });
+  }).map((n, i, all) => (all.filter((x) => x === n).length <= 1 ? n
+    : all.filter((x, j) => full[j] === full[i]).length > 1 ? model.vendors.get(String(vendorIds[i]))?.name || full[i] : full[i]));
 }
 
 const YEARS = { AY: "the closed year", PY: "the previous year", CY: "this year" };
@@ -83,9 +89,18 @@ export function plain(text, { model, letters = {} } = {}) {
   // A name followed by its account number in brackets keeps the name only: "Splunk Software EMEA (10005)".
   s = s.replace(/\s?\((\d{5})\)/g, (all, id) => (isVendor(id) ? "" : all));
   // Lists of account numbers: "vendor accounts 10003, 10004 and 10005", "on 10003 Meraki, 10004 Acacia".
-  s = s.replace(/\b(?:vendor )?accounts? ((?:\d{5}(?:, | and )?)+)/g, (all, ids) => {
+  // "The look-alike account 40002", "a vendor account": the word before already says which, so no second "the".
+  const article = (str, at) => (/\b(?:the|a|an|its|their|look-alike)\s+$/i.test(str.slice(Math.max(0, at - 20), at)) ? "" : "the ");
+  // Account numbers with their names after them, "vendor accounts 20001 Microsoft Deutschland GmbH and 20002
+  // Activision Blizzard Germany": the names stay as written, the numbers go (below).
+  s = s.replace(/\b([Vv]endor )?(accounts?) (?=(\d{5}) [A-Z])/g, (all, vendor, word, id, at, str) => {
+    if (!isVendor(id)) return all;
+    const out = `${article(str, at)}${word} of `;
+    return vendor && vendor[0] === "V" ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+  });
+  s = s.replace(/\b(?:vendor )?accounts? ((?:\d{5}(?:, | and )?)+)/g, (all, ids, at, str) => {
     const found = ids.match(/\d{5}/g).filter(isVendor);
-    return found.length ? `${found.length === 1 ? "the account of" : "the accounts of"} ${list(nicknames(m, found))} ` : all;
+    return found.length ? `${article(str, at)}${found.length === 1 ? "account of" : "accounts of"} ${list(nicknames(m, found))} ` : all;
   }).replace(/ +([.,;:])/g, "$1").replace(/ {2,}/g, " ");
   s = s.replace(/^(\s*[-•]\s*)(\d{5}) /gm, (all, lead, id) => (isVendor(id) ? lead : all));
   s = s.replace(/\b(Vendor:\s*)(\d{5}) /g, (all, lead, id) => (isVendor(id) ? lead : all));
@@ -109,7 +124,11 @@ export function plain(text, { model, letters = {} } = {}) {
   s = s.replace(/\b([Tt]he )?(AY|PY|CY)\b(?!\.)/g, (all, the, y) => (the ? `${the}${YEARS[y].replace(/^the /, "")}` : YEARS[y]));
   // Dates as people write them, and the page's own words for where the drafts wait.
   s = s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, mo, d) => new Date(`${y}-${mo}-${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace(/\bSept\b/, "Sep"));
-  s = s.replace(/\bin the Outbox\b/g, "in step 5").replace(/\b(?:the )?Outbox\b/g, "step 5");
+  s = s.replace(/\bin the Outbox\b/gi, "in step 5").replace(/\b(?:the )?Outbox\b/gi, "step 5");
+  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m, €48.00M, €52.40M or €24.67M.
+  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M").replace(/(€\d+\.\d)0M\b/g, "$1M")
+    // Spend of €10M and more to one decimal, as the exhibits write it: €24.67M reads €24.7M.
+    .replace(/€(\d{2,}\.\d{2})M\b/g, (a, n) => eurSpend(Number(n) * 1e6));
   return s.replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([.,;:])/g, "$1");
 }
 

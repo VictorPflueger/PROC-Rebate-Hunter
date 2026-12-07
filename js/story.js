@@ -6,7 +6,7 @@
 import { estimates, STEP_IDS } from "./run.js";
 import { raceView, agreementSummary, shortName } from "./board_data.js";
 import { claimDeadline } from "./world.js";
-import { eur, eurFull, eurSpend, plain, liveWords, list, nicknames, plural, count, capital, days } from "./plain.js";
+import { eur, money, millions, eurSpend, plain, liveWords, list, nicknames, plural, count, capital, days } from "./plain.js";
 
 /** The steps as the talk track names them: what each will do (next) and what the agent does in it (doing). */
 export const STEPS = [
@@ -18,7 +18,6 @@ export const STEPS = [
 ];
 
 const LETTER = (opts) => Object.fromEntries((opts?.options || []).map((o) => [o.id, o.letter]));
-const words = (t) => (String(t).match(/\S+/g) || []).length;
 const KIND = { email: "Email", posting: "Posting", memo: "Memo" };
 /** A case's address word: "cisco-acquisitions". */
 export const slugOf = (scenario) => scenario.short.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -37,6 +36,10 @@ const ABOUT = {
 export function caseList(scenarios) {
   return scenarios.map((s) => ({ slug: slugOf(s), title: s.title, short: s.short, hint: ABOUT[s.id] || s.category }));
 }
+
+/** A country in words, not its code: "Germany", not "DE" (Vici: short forms). */
+const REGIONS = new Intl.DisplayNames(["en-GB"], { type: "region" });
+const country = (code) => { try { return code ? REGIONS.of(code) : ""; } catch { return code; } };
 
 /** A group's or a supplier's name in one breath: "Apex Holding", without the country in brackets. */
 const bare = (name) => String(name || "").replace(/\s*\([A-Z]{2}\)$/, "");
@@ -57,7 +60,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const decided = run.decision ? (run.decision.option_id === "baseline" ? { id: "baseline", letter: null, title: "Do nothing" } : opts?.options.find((o) => o.id === run.decision.option_id) || null) : null;
   const variant = decided && finding ? finding.variants?.find((v) => v.variant_id === decided.id) || null : null;
   const agent = (i) => [
-    ...run.narration.filter((m) => m.step === i).map((m) => ({ kind: "said", text: say(m.text) })),
+    ...run.narration.filter((m) => m.step === i).map((m) => ({ kind: "said", text: millions(say(m.text)) })),
     ...run.notices.filter((n) => n.step === i && mode === "live").map((n) => ({ kind: "notice", level: n.level, text: liveWords(say(n.text)) }))
   ];
   const pending = run.end ? { kind: "empty", text: "The run stopped before this step." } : { kind: "wait" };
@@ -70,8 +73,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const reportDid = !shown.listed ? `it lists ${a.short} only from ${eurSpend(info.report_min_eur)}, so it filed no claim`
     : shown.rebate_shown_eur > 0 ? `it found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`
       : `it counted ${eurSpend(ay.total_eur)} for the closed year and filed no claim`;
+  const reportClaim = !shown.listed ? { text: `The year-end report lists ${a.short} only from ${eurSpend(info.report_min_eur)}`, mark: eurSpend(info.report_min_eur) }
+    : shown.rebate_shown_eur > 0 ? { text: `The year-end report claimed only ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)}`, mark: eurSpend(ay.total_eur) }
+      : { text: `The year-end report counted ${eurSpend(ay.total_eur)} and filed no claim`, mark: eurSpend(ay.total_eur) };
   steps.push({
     title: scenario.title,
+    claim: reportClaim,
+    caption: `The tip: ${scenario.title}`,
     lead: `A tip, not yet a fact. ${who}'s agreement pays ${tiers(info)}, and the year-end report counts only the accounts linked to it: ${reportDid}.`,
     card: { kind: "tip", text: say(scenario.seed.replace(/^Unverified [^:]+:\s*/, "")), from: tipSource(scenario.seed) },
     stage: { kind: "race", title: `What the year-end report counted for ${who}`, race: report, basis: "report" }
@@ -83,8 +91,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const found = members.filter((x) => x.status === "register" && !tipNames.includes(x.id));
   const lookalikes = lookalikesOf(model, a, run);
   const alert = run.alert;
+  const missed = members.filter((x) => x.status !== "linked");
   steps.push({
     title: alert ? say(alert.title) : `Who belongs to ${who}?`,
+    claim: !members.length ? { text: `The agent checks who belongs to ${who}`, mark: null }
+      : missed.length ? { text: `${who} has ${missed.length} uncounted ${missed.length === 1 ? "account" : "accounts"}`, mark: `${missed.length} uncounted ${missed.length === 1 ? "account" : "accounts"}` }
+        : { text: `${plural(lookalikes.length, "look-alike")} of ${who} ${lookalikes.length === 1 ? "belongs elsewhere" : "belong elsewhere"}`, mark: plural(lookalikes.length, "look-alike") },
+    caption: alert ? say(alert.title) : "The agent checks the register",
     lead: "Only the subscription register can join an account to a group; a similar name never does. A second, independent source confirms each company it adds.",
     card: alert ? { kind: "alert", what_if: alert.basis === "what_if", summary: say(alert.summary), sources: sourcesOf(run, alert, say) } : (run.calls.some((c) => c.step === 1) ? null : pending),
     stage: members.length ? { kind: "members", title: `Who belongs to ${who}`, members: members.map((x) => ({ ...x, tip: tipNames.includes(x.id), found: found.some((f) => f.id === x.id) })), lookalikes } : pending,
@@ -108,9 +121,13 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   }
   if (finding) {
     figs.push({ label: corrected ? "Verified count" : "At stake", value: eur(stake), tone: "affected",
-      note: dueYear ? `${eurSpend(dueYear.spend_eur)} in ${yearName(due)}: ${dueYear.tier_pct} % is ${eurFull(dueYear.owed_eur)}${dueYear.credited_by_supplier_eur > 0.5 ? `, ${eurFull(dueYear.credited_by_supplier_eur)} already credited` : ""}. The claim lapses in ${days(dueYear.claim_deadline_day)}${cy && cy.open_eur > 0.5 && due !== "CY" ? `, and this year's ${eur(cy.open_eur)} slips the same way` : ""}.` : "" });
+      note: dueYear ? `${eurSpend(dueYear.spend_eur)} in ${yearName(due)}: ${dueYear.tier_pct} % is ${money(dueYear.owed_eur)}${dueYear.credited_by_supplier_eur > 0.5 ? `, ${money(dueYear.credited_by_supplier_eur)} already credited` : ""}. The claim lapses in ${days(dueYear.claim_deadline_day)}${cy && cy.open_eur > 0.5 && due !== "CY" ? `, and this year's ${eur(cy.open_eur)} slips the same way` : ""}.` : "" });
   }
   steps.push({
+    claim: !finding ? { text: "The engine counts what is owed", mark: null }
+      : corrected ? { text: `From ${eur(firstStake)} on the first count to ${eur(stake)} at stake`, mark: eur(stake) }
+        : { text: `${eur(stake)} at stake if nobody claims`, mark: eur(stake) },
+    caption: !finding ? "The engine is counting" : corrected ? "The agent's first estimate against the engine's count" : "What the engine counted",
     title: !finding ? "What is owed?" : corrected ? `From ${eur(firstStake)} on the first count to ${eur(stake)} at stake` : `${eur(stake)} at stake if nobody claims`,
     lead: "An engine, not the AI, adds up each year's purchases at the contract's rates, finds the tier reached and what is owed, and when each claim lapses.",
     card: finding ? { kind: "figures", figs } : pending,
@@ -127,9 +144,20 @@ export function story({ model, scenario, run, mode = "simulation" }) {
     id: "baseline", letter: "–", title: "Do nothing", description: say(opts.baseline?.description || ""), left: opts.baseline?.value_at_risk_eur, firstLoss: opts.baseline?.first_loss_day,
     state: run.decision?.option_id === "baseline" ? "approved" : run.decision ? "passed" : "open"
   }] : [];
+  // The option the bar offers: the recommended one, or after a rejection the open one with the lowest expected total.
+  const still = opts ? opts.options.filter((o) => !run.rejected.includes(o.id)) : [];
+  const pick = still.find((o) => o.recommended) || still.slice().sort((p, q) => p.total_cost_eur - q.total_cost_eur)[0] || null;
+  const offer = (o) => `Option ${o.letter} for ${eur(o.response_cost_eur)} ${o.residual_var_eur > 0.5 ? `leaves ${eur(o.residual_var_eur)} lost` : `claims all ${eur(stake ?? o.recovered_eur)}`}`;
+  const claimed = decided && decided.id !== "baseline" ? Math.max(0, (stake ?? 0) - (decided.residual_var_eur ?? 0)) : null;
   steps.push({
+    claim: decided ? (decided.id === "baseline" ? { text: `You accepted the loss: ${eur(stake)} lapses`, mark: eur(stake) }
+      : { text: `You approved option ${decided.letter}: ${eur(claimed)} to claim`, mark: eur(claimed) })
+      : pick ? { text: offer(pick), mark: eur(pick.response_cost_eur) }
+        : opts ? { text: `You rejected all three options: ${eur(stake)} lapses unless you act`, mark: eur(stake) }
+          : { text: "The agent costs three options, and you decide", mark: null },
+    caption: decided ? "Your decision, and what the agent said about the options" : "What the agent recommends, and why",
     title: decided ? (decided.id === "baseline" ? "You accepted the loss" : `You approved option ${decided.letter}: ${say(decided.title).replace(/^./, (c) => c.toLowerCase())}`)
-      : rec ? `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}` : "Three options, and you decide",
+      : pick ? offer(pick) : opts ? "You rejected all three options" : "Three options, and you decide",
     lead: decided ? (decided.id === "baseline" ? `Nothing goes to ${who}, and ${eur(stake)} lapses with the claims.` : `The claim is approved. The rebate counts as recovered once ${who} pays.`)
       : "The engine works out what each option costs and recovers. The agent recommends the one with the lowest expected total, and you decide.",
     card: opts ? null : pending,
@@ -139,25 +167,32 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   // 5 Prepare: the drafts the decision allows, each waiting for a person, then the agent's summary.
   const drafts = run.drafts.map((d) => ({ id: d.action_id, kind: KIND[d.type] || "Draft", type: d.type, to: say(d.recipient), subject: say(d.subject), body: say(d.body), status: d.status || "pending" }));
   const open = drafts.filter((d) => d.status === "pending").length;
+  const nDrafts = drafts.length;
+  const approvedN = drafts.filter((d) => d.status === "approved").length;
   steps.push({
+    claim: !decided ? { text: "The drafts follow your decision", mark: null }
+      : !nDrafts ? { text: "The agent drafts what your decision allows", mark: null }
+        : open ? { text: `${capital(count(open))} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`, mark: `${capital(count(open))} ${open === 1 ? "draft" : "drafts"}` }
+          : nDrafts === 1 ? { text: `${approvedN ? "The draft" : "No draft"} approved, nothing sent`, mark: approvedN ? "The draft" : "No draft" }
+            : { text: `${approvedN} of ${nDrafts} drafts approved, nothing sent`, mark: `${approvedN} of ${nDrafts}` },
+    caption: decided ? "The agent's drafts, each waiting for a person" : "No drafts yet",
     title: !decided ? "The drafts follow your decision" : !drafts.length ? "The agent is drafting" : open ? `${capital(count(open))} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`
       : `${approvedTitle(drafts)}, nothing sent`,
-    lead: !decided ? "Approve an option in step 4, and the agent drafts what it allows." : "The agent drafts only what your decision allows. Approving clears a draft for a person to send; nothing leaves this page.",
+    lead: !decided ? "Approve an option in step 4, and the agent drafts what it allows." : "Approving clears a draft for a person to send; nothing leaves this page.",
     card: decided ? { kind: "drafts", drafts, summary: run.summary && !open ? summaryOf(run.summary.markdown, drafts, say) : null } : { kind: "empty", text: "No decision yet: the agent drafts only for an option you approve." },
     stage: finding ? { kind: "race", title: `${who}'s years against the rebate tiers`, race: raceView(model, a.id, finding), basis: "verified", decision: decisionYears(decided, variant) } : pending
   });
 
   // Where the page waits for the person, the step says so (waits) and what to do (turn).
   const waits = [false, false, false, !!opts && !decided, !!decided && open > 0];
+  // The ask in the decision bar, 75 characters at most, so it stays one line on a projector.
   const turns = [null, null, null,
-    rec ? `The agent recommends option ${rec.letter}: ${eur(rec.response_cost_eur)} to claim ${rec.residual_var_eur > 0.5 ? `all but ${eur(rec.residual_var_eur)}` : `all ${eur(stake ?? rec.recovered_eur)}`}. Approve it, or pick another option.` : "Approve one of the options, or accept the loss.",
+    rec ? `Approve option ${rec.letter} for ${eur(rec.response_cost_eur)}, or another option above.` : "Approve one of the options above, or accept the loss.",
     open > 1 ? `${capital(count(open))} drafts wait for you. Approving sends nothing.` : "One draft waits for you. Approving sends nothing."];
   steps.forEach((s, i) => Object.assign(s, STEPS[i], { agent: agent(i), ready: ready(i), waits: waits[i], turn: waits[i] ? turns[i] : null }));
   // Once the drafts are there, they are the agent's words at Prepare; its note that it is drafting goes.
   if (drafts.length) steps[4].agent = steps[4].agent.filter((x) => x.kind === "notice");
-  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = "Approve one of the other options, or accept the loss.";
-  // How long Play stays on a step: the time to read its title and lead, between 7 and 14 seconds.
-  for (const s of steps) s.read = Math.min(14000, Math.max(7000, 3000 + 230 * words(`${s.title} ${s.lead}`)));
+  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = pick ? `Approve option ${pick.letter} for ${eur(pick.response_cost_eur)}, or another option above.` : "Accept the loss, or start this case again.";
   // While a tool runs the step says what Claude is doing; not while the page waits for the person.
   if (mode === "live" && run.working && !run.end && !waits.some(Boolean) && !/^ui_(propose_options|await_)/.test(run.working.name)) steps[Math.min(run.reached, 4)].working = STEPS[Math.min(run.reached, 4)].doing;
 
@@ -185,14 +220,14 @@ export function story({ model, scenario, run, mode = "simulation" }) {
       out.deadline = { value: days(firstDay), note: label, tone: "affected" };
     } else if (decided) {
       const left = decided.residual_var_eur ?? 0;
-      out.stake = { value: eur(left), was: eur(atStake), note: left > 0.5 ? `left with option ${decided.letter}` : `claimed with option ${decided.letter}`, tone: left > 0.5 ? "at_risk" : "resolved" };
+      out.stake = { value: eur(left), was: eur(atStake), note: `left with option ${decided.letter}`, tone: left > 0.5 ? "at_risk" : "resolved" };
       const after = decided.first_loss_day ?? null;
       out.deadline = after === null
-        ? { value: "None", was: days(firstDay), note: `option ${decided.letter} claims in time`, tone: "resolved" }
+        ? { value: "In time", was: days(firstDay), note: `with option ${decided.letter}`, tone: "resolved" }
         : { value: days(after), was: after === firstDay ? null : days(firstDay), note: "the next claim at risk", tone: "at_risk" };
     } else {
       out.stake = { value: eur(atStake), note: "if nobody claims", tone: atStake > 0.5 ? "affected" : "resolved" };
-      out.deadline = firstDay === null ? { value: "None", note: "nothing lapses within 400 days", tone: "resolved" } : { value: days(firstDay), note: label, tone: firstDay <= 30 ? "affected" : "at_risk" };
+      out.deadline = firstDay === null ? { value: "Clear", note: "nothing lapses within 400 days", tone: "resolved" } : { value: days(firstDay), note: label, tone: firstDay <= 30 ? "affected" : "at_risk" };
     }
     return out;
   }
@@ -234,7 +269,7 @@ function membersOf(model, a, run, finding) {
     const spend = finding?.members?.find((m) => m.vendor_id === x.id)?.spend_eur?.AY ?? null;
     const cc = model.companyCodes.get(v.company_code);
     return {
-      id: x.id, name: shortName(v.name), nick: names[i], status: x.status, place: [v.city, v.country].filter(Boolean).join(", "), billsTo: cc?.short || null,
+      id: x.id, name: shortName(v.name), nick: names[i], status: x.status, place: [v.city, country(v.country)].filter(Boolean).join(", "), billsTo: cc?.short || null,
       since: reg?.relation === "acquired" && reg.since ? reg.since : null, currency: v.currency, spend
     };
   }).sort((p, q) => (p.status === "linked" ? 0 : 1) - (q.status === "linked" ? 0 : 1));

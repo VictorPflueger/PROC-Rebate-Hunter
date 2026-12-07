@@ -4,9 +4,9 @@
 //   files   the page, its stylesheet, the presenter, the engine, the tools, the world and the scripts as
 //           served equal this checkout (Pages caches for up to ten minutes, so it retries for up to
 //           twelve)
-//   run     the Cisco case: it plays by itself from Spot, €2.14M at stake and 31 days on the tiles, €0
-//           on the first count at Calculate, Your turn at the decision with Approve option A marked,
-//           both drafts approved, Done and nothing sent; no page error, nothing loaded from another host
+//   run     the Cisco case: it stays on Spot by itself, version 9.0.0, €2.14M at stake and 31 days in the
+//           key figures, €0 on the first count at Calculate, Your turn at the decision with Approve option
+//           A marked, Next: Prepare, both drafts approved, Done and nothing sent; no page error, nothing loaded from another host
 //           (up to three runs a minute apart, for a deployment the CDN is still taking up)
 // In GitHub Actions every problem is also printed as an annotation (::error / ::warning).
 // Usage: node tests/live_site.mjs [url]   (default: the repository's GitHub Pages address; LIVE_URL)
@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import { APP_ROOT, launchBrowser } from "./lib/harness.mjs";
 
 const URL_BASE = (process.argv[2] || process.env.LIVE_URL || "https://victorpflueger.github.io/PROC-Rebate-Hunter/").replace(/\/?$/, "/");
-const FILES = ["index.html", "css/app.css", "js/main.js", "js/shell.js", "js/story.js", "js/view.js", "js/plain.js", "js/config.js", "js/rebate.js", "js/tools.js", "vici/dist/vici.min.css", "vici/dist/vici.js", "data/world.js", "data/sim_runs.js"];
+const FILES = ["index.html", "favicon.svg", "css/app.css", "js/main.js", "js/shell.js", "js/story.js", "js/view.js", "js/plain.js", "js/config.js", "js/rebate.js", "js/tools.js", "vici/dist/vici.min.css", "vici/dist/vici.js", "data/world.js", "data/sim_runs.js"];
 const WAIT_MS = Number(process.env.LIVE_WAIT_MS || 12 * 60 * 1000);
 const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 const problems = [];
@@ -57,23 +57,29 @@ async function simulationRun() {
   try {
     await page.goto(`${URL_BASE}?guide=0`, { waitUntil: "load" });
     await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
-    const playing = await text(page, "#play-text");
-    if (playing !== "Pause") found.push(`Play reads "${playing}" on a page opened without a step, so it does not play`);
-    const stake = await text(page, '[data-vc-kpi="Rebate at stake"] .kpi-value');
-    const deadlineTile = await text(page, '[data-vc-kpi="Claim deadline"] .kpi-value');
+    const version = await page.evaluate(async () => (await import("./js/config.js")).APP.version).catch(() => "");
+    if (version !== "9.0.0") found.push(`the site serves version "${version}", not 9.0.0`);
+    await page.waitForTimeout(5000);
+    const still = await page.evaluate(() => ({ step: document.querySelector("#steps .vc-step--current")?.dataset.step, play: !!document.querySelector("#play") }));
+    if (still.step !== "spot" || still.play) found.push(`5 s after opening the page shows step "${still.step}"${still.play ? " and a Play control" : ""}`);
+    const tile = (n) => page.evaluate((k) => { const v = document.querySelector(`[data-vc-kpi="${k}"] .vc-stat__value`).cloneNode(true); v.querySelectorAll(".vc-stat__unit").forEach((x) => x.prepend(" ")); return v.textContent.replace(/\s+/g, " ").trim(); }, n);
+    const stake = await tile("Rebate at stake");
+    const deadlineTile = await tile("Claim deadline");
     if (stake !== "€2.14M" || deadlineTile !== "31 days") found.push(`the tiles read "${stake}" and "${deadlineTile}"`);
     await page.keyboard.press("3");
-    const calc = await text(page, "#story");
+    const calc = await text(page, "main");
     if (!/From €0 on the first count to €2\.14M at stake/.test(calc)) found.push(`Calculate reads "${calc.slice(0, 100)}"`);
     await page.keyboard.press("4");
     await page.waitForSelector("#move button.vc-attention", { timeout: 10000 });
     const turn = await text(page, "#move");
-    if (!/^Your turn\./.test(turn) || !/Approve option A/.test(turn)) found.push(`the decision's bar reads "${turn}"`);
+    if (!/^Your turn/.test(turn) || !/Approve option A/.test(turn)) found.push(`the decision's bar reads "${turn}"`);
+    await page.click("#move button.vc-attention");
+    await page.waitForFunction(() => /Next: Prepare/.test(document.querySelector("#move button.vc-attention")?.innerText || ""), null, { timeout: 10000 });
     await page.click("#move button.vc-attention");
     await page.waitForFunction(() => document.querySelector("#steps .vc-step--current")?.dataset.step === "prepare", null, { timeout: 30000 });
     await page.waitForSelector("#move button.vc-attention", { timeout: 10000 });
     await page.click("#move button.vc-attention");
-    await page.waitForFunction(() => /^Done\./.test(document.querySelector("#move")?.innerText || ""), null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#move-title")?.textContent.trim() === "Done", null, { timeout: 30000 });
     const done = await text(page, "#move");
     if (!/Nothing was sent\./.test(done)) found.push(`the end reads "${done}"`);
   } catch (e) {

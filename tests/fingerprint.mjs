@@ -1,7 +1,8 @@
 // The case stays intact: the engine, the company data, the tools, the live agent and the six scripts
 // are 7.2.0's files (commit 73c00f8), byte for byte, and the engine gives 7.2.0's figures.
 //   files    SHA-256 of every module, data file and tool the presenter builds on; js/config.js with its
-//            version masked, the only line 8.0.0 changes there
+//            version masked, the only line 8.0.0 changes there; the two files 9.0.0 changes on
+//            purpose (CHANGED_ON_PURPOSE) are pinned to their new hash instead
 //   figures  each case's first estimate and verified finding: what is at stake per year, the tiers
 //            reached, the claim deadlines (in days from today) and the three options' costs and cash
 // The fixture was written from a checkout of 7.2.0 with --write and is never rewritten by 8.0.0.
@@ -28,6 +29,14 @@ export const UNCHANGED = [
   // the tools that build and check the data
   "tools/build_world.mjs", "tools/check_world.mjs", "tools/legacy_seed.mjs", "tools/legacy_reference.py"
 ];
+// Files 9.0.0 changes on purpose, each pinned to its new SHA-256 and with the reason. Vici 2.0's rule
+// "Nothing is kept" allows only the theme, the language and the guide in storage, so the API key and the
+// memory of failed sources moved from sessionStorage into the page's memory. Their behaviour is
+// otherwise 7.2.0's, which tests/unit.mjs and tests/live.mjs still check. The fixture keeps 7.2.0's hash.
+export const CHANGED_ON_PURPOSE = {
+  "js/keystore.js": { sha256: "d3c3486e374eb7344fd9ed0dd2119bf3a526a98cd9fbbc4059f5a321794eafee", why: "the API key is held in memory only (Vici: Nothing is kept)" },
+  "js/source_health.js": { sha256: "1e7fe6cc01bc57c5d2038835833fc1150fbeb362c2e64c2f8b8777692c6bcfcb", why: "failed sources are remembered in memory only (Vici: Nothing is kept)" }
+};
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const maskVersion = (s) => s.replace(/(\bversion:\s*")[^"]*(")/, "$1…$2");
 
@@ -74,7 +83,14 @@ if (write >= 0) {
 const fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
 const problems = [];
 const now = files(APP_ROOT);
-for (const [f, h] of Object.entries(fixture.files)) if (now[f] !== h) problems.push(`${f} is not 7.2.0's file`);
+const onPurpose = [];
+for (const [f, h] of Object.entries(fixture.files)) {
+  const change = CHANGED_ON_PURPOSE[f];
+  if (change) {
+    if (now[f] === change.sha256) onPurpose.push(`${f}: ${change.why}`);
+    else problems.push(`${f} is neither 7.2.0's file nor the one 9.0.0 pins (${change.why})`);
+  } else if (now[f] !== h) problems.push(`${f} is not 7.2.0's file`);
+}
 for (const f of Object.keys(now)) if (!(f in fixture.files)) problems.push(`${f} has no fingerprint`);
 const figs = await figures(APP_ROOT);
 for (const [id, want] of Object.entries(fixture.figures)) {
@@ -85,5 +101,6 @@ for (const [id, want] of Object.entries(fixture.figures)) {
 for (const p of problems) console.log(`FAIL  ${p}`);
 if (problems.length) process.exit(1);
 const cases = Object.keys(fixture.figures).length;
-console.log(`${Object.keys(now).length} files are 7.2.0's byte for byte (js/config.js but for its version); ${cases} cases give 7.2.0's first estimate and finding, options included.`);
+for (const o of onPurpose) console.log(`CHANGED ON PURPOSE  ${o}`);
+console.log(`${Object.keys(now).length - onPurpose.length} files are 7.2.0's byte for byte (js/config.js but for its version); ${cases} cases give 7.2.0's first estimate and finding, options included.`);
 console.log("FINGERPRINT OK");

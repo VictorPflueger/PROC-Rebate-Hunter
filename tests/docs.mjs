@@ -4,7 +4,7 @@
 //            recommended option and its cost, the account the agent found, the estimate
 //   tiles    the four tiles as written show the engine's figures before anything runs
 //   script   DEMO_SCRIPT.md tells the guide's five steps in the guide's words, with the same times
-//   readme   README.md and DEMO_SCRIPT.md quote the engine's figures, name version 8.0.0 as js/config.js
+//   readme   README.md and DEMO_SCRIPT.md quote the engine's figures, name version 9.0.0 as js/config.js
 //            does, and every file they link to exists
 // Usage: node tests/docs.mjs
 import { readFileSync, existsSync } from "node:fs";
@@ -63,8 +63,9 @@ check(minutes.length >= 3 && minutes.length <= 7 && minutes.reduce((a, b) => a +
 check(before.steps[2].title === `From ${want["first-stake"]} on the first count to ${want.stake} at stake`, `Calculate tells the correction: "${before.steps[2].title}"`);
 
 // ---- tiles ----------------------------------------------------------------------------------------------
-const tile = (name) => text((html.match(new RegExp(`data-vc-kpi="${name}"[\\s\\S]*?<p class="vc-stat__value[^"]*">([\\s\\S]*?)</p>`)) || [])[1] || "");
-const tiles = [tile("Rebate at stake"), tile("Claim deadline"), tile("Detection → decision"), tile("Session cost")];
+// A unit stands in its own span after the number (Vici: vc-stat__unit), read with a space before it.
+const tile = (name) => text(((html.match(new RegExp(`data-vc-kpi="${name}"[\\s\\S]*?<p class="vc-stat__value[^"]*">([\\s\\S]*?)</p>`)) || [])[1] || "").replace(/<span class="vc-stat__unit">/g, " "));
+const tiles = [tile("Rebate at stake"), tile("Claim deadline"), tile("Detection to decision"), tile("Session cost")];
 check(tiles.join("|") === [want.stake, want.deadline, "0:00", `≈ ${want.estimate}`].join("|"), `the tiles as written read ${tiles.join(", ")}`);
 
 // ---- script ---------------------------------------------------------------------------------------------
@@ -86,7 +87,7 @@ for (const [f, doc] of [["README.md", readme], ["DEMO_SCRIPT.md", demo]]) {
   const broken = links.filter((l) => !existsSync(path.join(APP_ROOT, l)));
   check(!broken.length, `${f}'s links to files resolve (${links.length})${broken.length ? `; broken: ${broken.join(", ")}` : ""}`);
 }
-check(APP.version === "8.0.0" && /Version 8\.0\.0/.test(readme), `README.md names version ${APP.version}, as js/config.js does`);
+check(APP.version === "9.0.0" && /Version 9\.0\.0/.test(readme), `README.md names version ${APP.version}, as js/config.js does`);
 
 for (const [ok, what] of results) console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
 const failed = results.filter(([ok]) => !ok).length;
