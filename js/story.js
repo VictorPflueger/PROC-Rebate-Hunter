@@ -144,15 +144,20 @@ export function story({ model, scenario, run, mode = "simulation" }) {
     id: "baseline", letter: "–", title: "Do nothing", description: say(opts.baseline?.description || ""), left: opts.baseline?.value_at_risk_eur, firstLoss: opts.baseline?.first_loss_day,
     state: run.decision?.option_id === "baseline" ? "approved" : run.decision ? "passed" : "open"
   }] : [];
+  // The option the bar offers: the recommended one, or after a rejection the open one with the lowest expected total.
+  const still = opts ? opts.options.filter((o) => !run.rejected.includes(o.id)) : [];
+  const pick = still.find((o) => o.recommended) || still.slice().sort((p, q) => p.total_cost_eur - q.total_cost_eur)[0] || null;
+  const offer = (o) => `Option ${o.letter} for ${eur(o.response_cost_eur)} ${o.residual_var_eur > 0.5 ? `leaves ${eur(o.residual_var_eur)} lost` : `claims all ${eur(stake ?? o.recovered_eur)}`}`;
   const claimed = decided && decided.id !== "baseline" ? Math.max(0, (stake ?? 0) - (decided.residual_var_eur ?? 0)) : null;
   steps.push({
     claim: decided ? (decided.id === "baseline" ? { text: `You accepted the loss: ${eur(stake)} lapses`, mark: eur(stake) }
-      : { text: `You approved option ${decided.letter}: ${eur(claimed)} claimed`, mark: eur(claimed) })
-      : rec ? { text: `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}`, mark: eur(rec.response_cost_eur) }
-        : { text: "The agent costs three options, and you decide", mark: null },
+      : { text: `You approved option ${decided.letter}: ${eur(claimed)} to claim`, mark: eur(claimed) })
+      : pick ? { text: offer(pick), mark: eur(pick.response_cost_eur) }
+        : opts ? { text: `You rejected all three options: ${eur(stake)} lapses unless you act`, mark: eur(stake) }
+          : { text: "The agent costs three options, and you decide", mark: null },
     caption: decided ? "Your decision, and what the agent said about the options" : "What the agent recommends, and why",
     title: decided ? (decided.id === "baseline" ? "You accepted the loss" : `You approved option ${decided.letter}: ${say(decided.title).replace(/^./, (c) => c.toLowerCase())}`)
-      : rec ? `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}` : "Three options, and you decide",
+      : pick ? offer(pick) : opts ? "You rejected all three options" : "Three options, and you decide",
     lead: decided ? (decided.id === "baseline" ? `Nothing goes to ${who}, and ${eur(stake)} lapses with the claims.` : `The claim is approved. The rebate counts as recovered once ${who} pays.`)
       : "The engine works out what each option costs and recovers. The agent recommends the one with the lowest expected total, and you decide.",
     card: opts ? null : pending,
@@ -186,7 +191,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   steps.forEach((s, i) => Object.assign(s, STEPS[i], { agent: agent(i), ready: ready(i), waits: waits[i], turn: waits[i] ? turns[i] : null }));
   // Once the drafts are there, they are the agent's words at Prepare; its note that it is drafting goes.
   if (drafts.length) steps[4].agent = steps[4].agent.filter((x) => x.kind === "notice");
-  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = "Approve one of the other options above, or accept the loss.";
+  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = pick ? `Approve option ${pick.letter} for ${eur(pick.response_cost_eur)}, or another option above.` : "Accept the loss, or reset the case.";
   // While a tool runs the step says what Claude is doing; not while the page waits for the person.
   if (mode === "live" && run.working && !run.end && !waits.some(Boolean) && !/^ui_(propose_options|await_)/.test(run.working.name)) steps[Math.min(run.reached, 4)].working = STEPS[Math.min(run.reached, 4)].doing;
 
@@ -214,14 +219,14 @@ export function story({ model, scenario, run, mode = "simulation" }) {
       out.deadline = { value: days(firstDay), note: label, tone: "affected" };
     } else if (decided) {
       const left = decided.residual_var_eur ?? 0;
-      out.stake = { value: eur(left), was: eur(atStake), note: left > 0.5 ? `left with option ${decided.letter}` : `claimed with option ${decided.letter}`, tone: left > 0.5 ? "at_risk" : "resolved" };
+      out.stake = { value: eur(left), was: eur(atStake), note: `left with option ${decided.letter}`, tone: left > 0.5 ? "at_risk" : "resolved" };
       const after = decided.first_loss_day ?? null;
       out.deadline = after === null
-        ? { value: "None", was: days(firstDay), note: `option ${decided.letter} claims in time`, tone: "resolved" }
+        ? { value: "In time", was: days(firstDay), note: `with option ${decided.letter}`, tone: "resolved" }
         : { value: days(after), was: after === firstDay ? null : days(firstDay), note: "the next claim at risk", tone: "at_risk" };
     } else {
       out.stake = { value: eur(atStake), note: "if nobody claims", tone: atStake > 0.5 ? "affected" : "resolved" };
-      out.deadline = firstDay === null ? { value: "None", note: "nothing lapses within 400 days", tone: "resolved" } : { value: days(firstDay), note: label, tone: firstDay <= 30 ? "affected" : "at_risk" };
+      out.deadline = firstDay === null ? { value: "Clear", note: "nothing lapses within 400 days", tone: "resolved" } : { value: days(firstDay), note: label, tone: firstDay <= 30 ? "affected" : "at_risk" };
     }
     return out;
   }

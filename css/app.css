@@ -131,8 +131,8 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .fig[data-tone="affected"] .fig-value { color: var(--vc-point); }
 
 /* Propose: the options, the agent's recommendation in its info colour, your decision in ink on the highlight. */
-.options { display: grid; gap: var(--vc-space-1); margin: 0; padding: 0; list-style: none; }
-.option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--vc-space-1) var(--vc-space-3); margin: 0; padding: var(--vc-space-1) var(--vc-space-3); border: 1px solid var(--vc-border); }
+.options { display: grid; gap: var(--vc-space-hair); margin: 0; padding: 0; list-style: none; }
+.option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--vc-space-1) var(--vc-space-2); margin: 0; padding: var(--vc-space-1) var(--vc-space-2); border: 1px solid var(--vc-border); }
 .option::before { content: none; }
 .option[data-recommended="true"] { border-color: var(--vc-info-solid); }
 .option[data-state="approved"] { background: var(--vc-surface-selected); border: 2px solid var(--vc-accent); }
@@ -141,17 +141,19 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .option-letter { display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--vc-bg-subtle); font-family: var(--vc-font-display); font-weight: var(--vc-weight-semibold); }
 .option[data-state="approved"] .option-letter { background: var(--vc-accent); color: var(--vc-on-accent); }
 /* The title on its line; the figures and What it means share the next, so four options fit above the bar. */
-.option-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vc-space-hair) var(--vc-space-3); min-width: 0; }
+.option-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vc-space-hair) var(--vc-space-3); min-width: 0; line-height: 1.3; }
 .option-title { flex-basis: 100%; }
 .option-more[open] { flex-basis: 100%; }
-.option-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-hair) var(--vc-space-2); margin: 0; font-weight: var(--vc-weight-semibold); line-height: 1.25; }
+/* Doing nothing has no costs to read: its title and loss share one line. */
+.option[data-option="baseline"] .option-title { flex-basis: auto; }
+.option-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-hair) var(--vc-space-1); margin: 0; font-weight: var(--vc-weight-semibold); line-height: 1.25; }
 .option-figs { margin: 0; color: var(--vc-text-muted); font-variant-numeric: tabular-nums; }
 .option-figs strong { color: var(--vc-text); }
 .option-more { font-size: var(--vc-font-size-sm); }
 .option-more summary { width: fit-content; color: var(--vc-text-muted); cursor: pointer; }
 .option-more p { margin: var(--vc-space-1) 0 0; }
 .option-risk { color: var(--vc-text-muted); }
-.option-actions { display: flex; gap: var(--vc-space-2); }
+.option-actions { display: flex; gap: var(--vc-space-1); }
 .option-tag { display: inline-flex; align-items: center; gap: var(--vc-space-1); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-semibold); white-space: nowrap; }
 
 /* Prepare: drafted by the agent (info), approved by you (ink on the highlight). */

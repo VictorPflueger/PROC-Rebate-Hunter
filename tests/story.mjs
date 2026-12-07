@@ -157,6 +157,24 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   ok("lead: Cisco, the biggest stake: €0 on the first count, €2.14M at stake, 31 days, option A for €17,100, Splunk found by the agent");
 }
 
+// ---- words: what the claim says after a rejection and after an approval -----------------------------
+{
+  const events = await playHeadless(SIM_RUNS[lead.id], lead.id);
+  const before = digest(events.slice(0, events.findIndex((e) => e.type === "option_decision")));
+  const [a, b] = before.options.options;
+  const rejected = story({ model, scenario: lead, run: { ...before, rejected: [a.id] }, mode: "simulation" });
+  assert.match(rejected.steps[3].claim.text, new RegExp(`^Option ${b.letter} for `), "after rejecting A the claim offers the next option");
+  assert.doesNotMatch(rejected.steps[3].claim.text, new RegExp(`^Option ${a.letter} `), "the rejected option leaves the claim");
+  assert.match(rejected.steps[3].turn, new RegExp(`^Approve option ${b.letter} for €`), "the bar names the next option and its cost");
+  const none = story({ model, scenario: lead, run: { ...before, rejected: before.options.options.map((o) => o.id) }, mode: "simulation" });
+  assert.match(none.steps[3].claim.text, /^You rejected all three options/);
+  const after = story({ model, scenario: lead, run: digest(events), mode: "simulation" });
+  assert.match(after.steps[3].claim.text, /^You approved option A: €2\.14M to claim$/, "approval says to claim, not claimed");
+  assert.equal(after.kpis.deadline.value, "In time");
+  assert.equal(after.kpis.stake.note, "left with option A");
+  ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time");
+}
+
 // ---- cost: the live-run estimate -------------------------------------------------------------------
 {
   for (const sc of SCENARIOS) {

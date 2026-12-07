@@ -1,5 +1,7 @@
 # Rebate Hunter: the five-minute demo
 
+Version 9.0.0.
+
 **For** a chief procurement officer, a head of procurement or a finance controller. **Goal:** after five minutes they can repeat one sentence: *"The agent found €2.14M in rebates nobody had claimed, corrected its own first count of €0, and a person approved the claim in minutes; nothing was sent."*
 
 ## The four figures beside the claim
@@ -7,16 +9,16 @@
 | Figure | What it shows | In the demo |
 |---|---|---|
 | Rebate at stake | What is lost if nobody claims, then what is left after your decision | €2.14M, then €0 |
-| Claim deadline | Days until the first claim lapses | 31 days, then none |
+| Claim deadline | Days until the first claim lapses | 31 days, then in time |
 | Detection to decision | From the tip on screen to your approval, measured on the page | about 4 minutes |
 | Session cost | What a live run would cost in model fees; the replay costs €0 | ≈ €0.14 on Sonnet 5.5 |
 
 ## Before the call
 
-1. Chrome or Edge, full screen (F11), standard zoom, light theme, notifications off.
+1. Chrome or Edge, full screen (F11), standard zoom, notifications off.
 2. Walk the five steps once. The simulation needs no key and no network.
 3. The guide opens on start; close it with Start. A link to a step, such as `?step=check`, opens that step.
-4. For a live run, bring an Anthropic API (application programming interface) key from a workspace with a spend limit; the simulation is the fallback.
+4. For a live run, bring an Anthropic API (application programming interface) key from a workspace with a spend limit.
 
 ## The five minutes
 

@@ -27,6 +27,8 @@ typography:
 
 # Rebate Hunter: design
 
+Version 9.0.0, on Vici 2.0.
+
 Rebate Hunter is built on Vici 2.0 and adds no design system of its own. Every colour is one of Vici's role tokens, so the dark theme follows without a rule of the app's; corners stay square, as Vici's are. This file records what the app does with Vici, so a later change keeps it.
 
 ## The screen

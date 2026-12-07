@@ -43,7 +43,7 @@ const STAGE_SOURCE = {
     ? "Source: the year-end rebate report on the fictional company's purchases, against the agreement's tiers."
     : "Source: the rebate engine's count of the fictional company's purchases, a year at a time, against the agreement's tiers."),
   members: () => "Source: the fictional subscription register; the acquisitions and their dates are public facts. Look-alikes from the duplicate check.",
-  options: () => "Source: the engine's cost, recovery and time for each option; the agent recommends the lowest expected total.",
+  options: () => "Source: the rebate engine's cost, recovery and time per option.",
   wait: () => "Source: the run on screen; this exhibit fills when the agent reaches this step.",
   empty: () => "Source: the run on screen."
 };

@@ -149,10 +149,10 @@ function start() {
     if (S.mode === "live") {
       shell.setKpi("Session cost", { label: "Session cost", value: cents(run.cost?.eur || 0), note: `measured, ${labelOf(S.modelId)}` });
     } else {
-      // A live run would cost: the page is written with the lead case's estimate; another case waits for its own.
+      // Session cost in a replay: the page is written with the lead case's estimate; another case waits for its own.
       const e = estimates.get(S.scenario.id)?.[DEFAULT_MODEL];
       const value = e ? `≈ ${cents(e.eur)}` : S.scenario.id === UI.defaultScenario ? undefined : "…";
-      shell.setKpi("Session cost", { label: "A live run would cost", value, note: "this replay: €0" });
+      shell.setKpi("Session cost", { label: "Session cost", value, note: "per live run; replay €0" });
     }
   }
 

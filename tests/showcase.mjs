@@ -57,7 +57,7 @@ const bar = (p) => p.evaluate(() => {
     buttons: [...m.querySelectorAll("button")].map((b) => ({ text: b.innerText.trim(), primary: !/vc-button--(secondary|ghost|outline|danger)/.test(b.className), attention: b.classList.contains("vc-attention") }))
   };
 });
-/** On a desk the exhibits scroll inside the body, which ends above the bar; at Propose every option stands above it. */
+/** On a desk the exhibits scroll inside the body, which ends above the bar; at Propose every option and the exhibit's source line stand above it. */
 const aboveBar = (p) => p.evaluate(() => {
   const out = [];
   const top = document.querySelector("#move").getBoundingClientRect().top;
@@ -66,6 +66,8 @@ const aboveBar = (p) => p.evaluate(() => {
   const opts = [...document.querySelectorAll(".option")];
   const low = opts.filter((o) => o.getBoundingClientRect().bottom > top + 1);
   if (opts.length && low.length) out.push(`${low.length} of ${opts.length} options under the bar (${low.map((o) => o.dataset.option).join(", ")})`);
+  const source = opts.length ? opts[0].closest("figure")?.querySelector(".vc-exhibit__source") : null;
+  if (source && source.getBoundingClientRect().bottom > top + 1) out.push(`the options' source line under the bar (${Math.round(source.getBoundingClientRect().bottom)} > ${Math.round(top)})`);
   return out;
 });
 const tileOf = (p, name) => p.evaluate((n) => {
