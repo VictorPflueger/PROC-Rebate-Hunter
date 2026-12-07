@@ -6,7 +6,8 @@
 //             "undefined" or "NaN" in any word; the key figures are the engine's before and after the
 //             decision; the drafts open only with a decision; the page waits where the person acts
 //   lead      the Cisco case: €0 on the first count, €2.14M at stake, option A for €17,100, 31 days
-//   pace      Play reads a step for 7 to 14 seconds, by its words
+//   claim     every step has a claim with its figure marked, a caption, no reading time (nothing advances
+//             by itself) and, where the person acts, an ask of 75 characters at most
 //   cost      the live-run estimate is a few cents for every case, Cisco's about €0.14
 // Usage: node tests/story.mjs
 import assert from "node:assert/strict";
@@ -105,11 +106,15 @@ for (const sc of SCENARIOS) {
     assert.equal(v.steps.length, 5, where);
     for (const s of v.steps) {
       screens += 1;
-      const words = textOf([s.title, s.lead, s.card, stageText(s.stage), s.agent, s.turn]);
+      const words = textOf([s.title, s.lead, s.claim, s.caption, s.card, stageText(s.stage), s.agent, s.turn]);
       assert.ok(s.title && s.lead, `${where}, ${s.id}: a title and a lead`);
       assert.doesNotMatch(words, ID, `${where}, ${s.id}: a record id on screen`);
       assert.doesNotMatch(words, BROKEN, `${where}, ${s.id}: broken words`);
-      assert.ok(s.read >= 7000 && s.read <= 14000, `${where}, ${s.id}: Play reads it for ${s.read} ms`);
+      assert.ok(s.claim && s.claim.text && s.claim.mark && s.claim.text.includes(s.claim.mark), `${where}, ${s.id}: a claim with its figure marked (${JSON.stringify(s.claim)})`);
+      assert.ok(s.claim.text.length <= 64, `${where}, ${s.id}: the claim stays short, two lines at most at 1280 px (${s.claim.text.length} characters)`);
+      assert.ok(s.caption && s.caption.length <= 90, `${where}, ${s.id}: a caption for the exhibit (${s.caption})`);
+      if (s.turn) assert.ok(s.turn.length <= 75, `${where}, ${s.id}: the decision bar asks in 75 characters at most (${s.turn.length}: ${s.turn})`);
+      assert.equal(s.read, undefined, `${where}, ${s.id}: no reading time, nothing advances by itself`);
     }
     // Before the decision: the engine's stake and deadline, Propose waits, the drafts are closed.
     const before = digest(events.slice(0, events.findIndex((e) => e.type === "option_decision")));

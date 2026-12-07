@@ -8,18 +8,18 @@ import { APP_ROOT } from "./lib/harness.mjs";
 
 const SUITES = [
   { id: "tokens", what: "colour system on Vici's tokens, light and dark: contrast, colour-blind separation", file: "tests/tokens.mjs" },
-  { id: "page-icon", what: "page icon: favicon, header and loading screen, as on the website's card", file: "tests/page-icon.mjs" },
-  { id: "fingerprint", what: "the case intact: engine, tools, agent, data and scripts byte for byte 7.2.0's, with 7.2.0's figures", file: "tests/fingerprint.mjs" },
+  { id: "page-icon", what: "page icon: favicon, band and loading screen, as on the website's card", file: "tests/page-icon.mjs" },
+  { id: "fingerprint", what: "the case intact: engine, tools, agent, data and scripts byte for byte 7.2.0's (two pinned on purpose), with 7.2.0's figures", file: "tests/fingerprint.mjs" },
   { id: "world", what: "the world, the six cases, their reference figures and every script on every path", file: "tools/check_world.mjs" },
   { id: "unit", what: "streaming client, retries, aborts, truncated streams, cost maths", file: "tests/unit.mjs" },
   { id: "engine", what: "legacy data against Python, difflib, golden rebate figures, guardrails, the race's data", file: "tests/engine.mjs" },
-  { id: "story", what: "the presenter's words and figures: names for ids, steps, six cases on every path, the lead case, Play's pace, the estimate", file: "tests/story.mjs" },
-  { id: "vici", what: "Vici's own checks: guide, byline, writing, AI notice, record ids; every sentence of six cases on every path; vici/ byte for byte", file: "tests/vici.mjs", vici: true },
+  { id: "story", what: "the presenter's words and figures: names for ids, steps, six cases on every path, claims and asks, the lead case, the estimate", file: "tests/story.mjs" },
+  { id: "vici", what: "Vici's own checks: guide, byline, writing, AI notice, record ids, DESIGN.md; every sentence of six cases on every path; vici/ byte for byte", file: "tests/vici.mjs", vici: true },
   { id: "lean", what: "the limits: the cut list, every module used, one stylesheet, the policy, the docs' length", file: "tests/lean.mjs" },
   { id: "docs", what: "the docs say what the page and the engine say: the guide's figures, the tiles, the talk track", file: "tests/docs.mjs" },
-  { id: "showcase", what: "the presenter in Chromium: the first screen, Play, Your turn, every case and path, the keep list, layout at two sizes in both themes", file: "tests/showcase.mjs", browser: true, vici: true },
+  { id: "showcase", what: "the presenter in Chromium: the first screen, nothing moving by itself, the decision bar, every case and path, the keep list, layout at three sizes in both themes", file: "tests/showcase.mjs", browser: true, vici: true },
   { id: "hexagon", what: "nothing round: the app's files, and the rendered app in both themes", file: "tests/hexagon.mjs", browser: true },
-  { id: "live", what: "a live run against a stand-in API: the key, LIVE and the AI notice, steps following the agent, decisions, cost measured, Stop, a rejected key", file: "tests/live.mjs", browser: true }
+  { id: "live", what: "a live run against a stand-in API: the live dialog, the key in memory, LIVE and the AI notice, steps offered not forced, decisions, cost measured, Stop, a rejected key", file: "tests/live.mjs", browser: true }
 ];
 
 const REQUIRE = process.argv.includes("--require-vici");

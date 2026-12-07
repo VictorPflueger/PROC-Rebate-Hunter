@@ -69,7 +69,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const reportDid = !shown.listed ? `it lists ${a.short} only from ${eurSpend(info.report_min_eur)}, so it filed no claim`
     : shown.rebate_shown_eur > 0 ? `it found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`
       : `it counted ${eurSpend(ay.total_eur)} for the closed year and filed no claim`;
-  const reportClaim = !shown.listed ? { text: `The year-end report lists ${a.short} only from ${eurSpend(info.report_min_eur)}, so it filed no claim`, mark: eurSpend(info.report_min_eur) }
+  const reportClaim = !shown.listed ? { text: `The year-end report lists ${a.short} only from ${eurSpend(info.report_min_eur)}`, mark: eurSpend(info.report_min_eur) }
     : shown.rebate_shown_eur > 0 ? { text: `The year-end report found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`, mark: eurSpend(ay.total_eur) }
       : { text: `The year-end report counted ${eurSpend(ay.total_eur)} and filed no claim`, mark: eurSpend(ay.total_eur) };
   steps.push({
@@ -91,8 +91,8 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   steps.push({
     title: alert ? say(alert.title) : `Who belongs to ${who}?`,
     claim: !members.length ? { text: `The agent checks who belongs to ${who}`, mark: null }
-      : missed.length ? { text: `${who} has ${plural(missed.length, "account")} the year-end report never counted`, mark: plural(missed.length, "account") }
-        : { text: `The register links every ${who} account the report counts; ${plural(lookalikes.length, "look-alike")} belong elsewhere`, mark: plural(lookalikes.length, "look-alike") },
+      : missed.length ? { text: `${who} has ${plural(missed.length, "account")} the report never counted`, mark: plural(missed.length, "account") }
+        : { text: `${plural(lookalikes.length, "look-alike")} of ${who} ${lookalikes.length === 1 ? "belongs to another group" : "belong to other groups"}`, mark: plural(lookalikes.length, "look-alike") },
     caption: alert ? say(alert.title) : "The agent checks the register",
     lead: "Only the subscription register can join an account to a group; a similar name never does. A second, independent source confirms each company it adds.",
     card: alert ? { kind: "alert", what_if: alert.basis === "what_if", summary: say(alert.summary), sources: sourcesOf(run, alert, say) } : (run.calls.some((c) => c.step === 1) ? null : pending),
@@ -143,7 +143,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const claimed = decided && decided.id !== "baseline" ? Math.max(0, (stake ?? 0) - (decided.residual_var_eur ?? 0)) : null;
   steps.push({
     claim: decided ? (decided.id === "baseline" ? { text: `You accepted the loss: ${eur(stake)} lapses`, mark: eur(stake) }
-      : { text: `You approved option ${decided.letter}: ${eur(claimed)} claimed for ${eur(decided.response_cost_eur)}`, mark: eur(claimed) })
+      : { text: `You approved option ${decided.letter}: ${eur(claimed)} claimed`, mark: eur(claimed) })
       : rec ? { text: `Option ${rec.letter} for ${eur(rec.response_cost_eur)} ${rec.residual_var_eur > 0.5 ? `leaves ${eur(rec.residual_var_eur)} lost` : `claims all ${eur(stake ?? rec.recovered_eur)}`}`, mark: eur(rec.response_cost_eur) }
         : { text: "The agent costs three options, and you decide", mark: null },
     caption: decided ? "Your decision, and what the agent said about the options" : "What the agent recommends, and why",

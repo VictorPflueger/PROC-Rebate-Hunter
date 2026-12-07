@@ -42,7 +42,7 @@ function start() {
   const model = getModel();
   const player = createSimulationPlayer({ getSpeed: () => Infinity });
   const guide = $("guide");
-  const S = { scenario: null, mode: "simulation", modelId: DEFAULT_MODEL, runId: null, events: [], view: null, run: null, step: 0, live: null, follow: true, frame: 0, clockOn: false };
+  const S = { scenario: null, mode: "simulation", modelId: DEFAULT_MODEL, runId: null, events: [], view: null, run: null, step: 0, live: null, frame: 0, clockOn: false };
   /** The live-run estimate of each case: { [scenario id]: { [model id]: { eur, calls } } }. */
   const estimates = new Map();
 
@@ -50,7 +50,6 @@ function start() {
     steps: STEPS,
     onStep(id, how) {
       S.step = STEP_IDS.indexOf(id);
-      if (S.mode === "live") S.follow = S.step >= (S.run?.reached ?? 0);
       render();
       const shown = S.view.steps[S.step];
       if (how !== "code") shell.announce(`Step ${S.step + 1} of 5, ${shown.label}: ${shown.claim.text}.${shown.turn ? ` Your turn: ${shown.turn}` : ""}`);
@@ -78,7 +77,6 @@ function start() {
     S.scenario = scenario;
     S.mode = "simulation";
     S.events = [];
-    S.follow = true;
     shell.setMode("simulation");
     shell.setCases(caseList(CASES), slugOf(scenario));
     setParam("case", scenario.id === UI.defaultScenario ? null : slugOf(scenario));
@@ -131,8 +129,8 @@ function start() {
     S.view = view;
     const last = view.steps.findLastIndex((s) => s.ready);
     shell.setReached(STEP_IDS[Math.max(0, last)]);
-    // A live run: the page follows the agent's step until the presenter looks back (onStep draws it).
-    if (S.mode === "live" && S.follow && S.step < run.reached && run.reached <= last) { shell.go(STEP_IDS[run.reached], "code"); return; }
+    // A live run never moves the page: when the agent reaches a step, the decision bar offers it (Vici: nothing
+    // moves on by itself).
     view.steps.forEach((st) => { const li = document.querySelector(`#steps [data-step="${st.id}"]`); li.dataset.waits = String(!!st.waits); });
     const step = view.steps[S.step];
     renderStep(step, { mode: S.mode, act: { decide, decideDraft }, log: view.log, index: S.step });
@@ -171,7 +169,10 @@ function start() {
       if (wait >= 0 && wait !== S.step) return { tone: "move", text: `Claude waits for your ${wait === 3 ? "decision" : "approval"} in step ${wait + 1}.`, actions: [goTo(wait, `Go to step ${wait + 1}`, { attention: "now" })] };
       if (wait < 0) {
         const now = STEPS[Math.min(run.reached, 4)];
-        return { tone: "working", title: "Claude is working", text: `Step ${STEPS.indexOf(now) + 1}, ${now.label}: ${now.doing}.`, actions: [{ id: "stop", label: "Stop the live run", icon: "stop", kind: "secondary", onClick: () => S.live?.abort("You stopped the live run.") }] };
+        const stop = { id: "stop", label: "Stop the live run", icon: "stop", kind: "secondary", onClick: () => S.live?.abort("You stopped the live run.") };
+        const ahead = Math.min(run.reached, v.steps.findLastIndex((s) => s.ready));
+        if (ahead > S.step) return { tone: "working", title: "Claude is working", text: `Claude reached step ${ahead + 1}, ${STEPS[ahead].label}: ${STEPS[ahead].doing}.`, actions: [goTo(ahead, `Go to step ${ahead + 1}: ${STEPS[ahead].label}`, { attention: "now" }), stop] };
+        return { tone: "working", title: "Claude is working", text: `Step ${STEPS.indexOf(now) + 1}, ${now.label}: ${now.doing}.`, actions: [stop] };
       }
     }
     if (live && run.end && !here.waits) {
@@ -264,9 +265,8 @@ function start() {
     S.mode = "live";
     S.modelId = modelId;
     S.events = [];
-    // The simulation's run is gone: the page starts at step 1 and follows the agent from there.
+    // The simulation's run is gone: the page starts at step 1, and the bar offers each step the agent reaches.
     S.run = null;
-    S.follow = true;
     S.runId = newRunId();
     shell.setMode("live");
     bus.beginRun({ run_id: S.runId, mode: "live" });

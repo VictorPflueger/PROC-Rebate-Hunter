@@ -28,6 +28,7 @@ const { bylineProblems } = await lib("byline.mjs");
 const { writingProblems } = await lib("writing.mjs");
 const { aiNoticeProblems, canRunLive, AI_NOTICE } = await lib("ai.mjs");
 const { recordIdProblems } = await lib("ids.mjs");
+const { designMdProblems } = await lib("design-md.mjs");
 
 const read = (f) => readFileSync(path.join(APP_ROOT, f), "utf8");
 const html = read("index.html");
@@ -50,7 +51,7 @@ const ids = [...IDS].map(String).filter((s) => s.length >= 4);
 
 // ---- the checks can fail ----------------------------------------------------------------------------
 control(guideProblems(html.replace(/<dialog\b[^>]*vc-guide[\s\S]*?<\/dialog>/, "")).length > 0, "control: guideProblems catches a page without the guide");
-control(guideProblems(html.replace('<div class="kpis"', '<p class="vc-stat" data-vc-kpi="Accounts checked">5</p><div class="kpis"')).some((p) => /Accounts checked/.test(p)), "control: guideProblems catches a key figure the How it works chapter never explains");
+control(guideProblems(html.replace('<div class="vc-figures" role="group" aria-label="Key figures">', '<div class="vc-figures" role="group" aria-label="Key figures"><div class="vc-stat" data-vc-kpi="Accounts checked"><p class="vc-stat__label">Accounts checked</p><p class="vc-stat__value">5</p></div>')).some((p) => /Accounts checked/.test(p)), "control: guideProblems catches a key figure the How it works chapter never explains");
 control(bylineProblems(html.replace(/href="https:\/\/victorpflueger\.github\.io\/VIP\/index\.html"/, 'href="#"')).length > 0, "control: bylineProblems catches a byline without the website link");
 control(writingProblems(page(["Cisco pays more — much more."])).length > 0 && writingProblems(page(["A seamless claim."])).length > 0, "control: writingProblems catches an em dash and a stock word");
 control(aiNoticeProblems(html.split(AI_NOTICE.en).join("An assistant")).length > 0 && !aiNoticeProblems('<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><p>Replay</p>').length, "control: aiNoticeProblems catches a live page that never says it is an AI, and leaves a page that cannot run live alone");
@@ -61,24 +62,26 @@ const g = guideProblems(html);
 check(!g.length, `the guide follows Vici's standard, a row in How it works for each key figure included${g.length ? `: ${g.join("; ")}` : ""}`);
 check(/<h2 class="vc-dialog__title" id="guide-title">How the prototype works<\/h2>/.test(html), "the guide is titled How the prototype works");
 const kpis = [...html.matchAll(/\bdata-vc-kpi="([^"]+)"/g)].map((m) => m[1]);
-check(kpis.join("|") === "Rebate at stake|Claim deadline|Detection → decision|Session cost", `the header marks its four key figures (${kpis.join(", ")})`);
+check(kpis.join("|") === "Rebate at stake|Claim deadline|Detection to decision|Session cost", `the header marks its four key figures (${kpis.join(", ")})`);
 const b = bylineProblems(html);
 check(!b.length, `the byline follows Vici's standard${b.length ? `: ${b.join("; ")}` : ""}`);
 const w = writingProblems(html);
 check(!w.length, `index.html keeps Vici's writing rules${w.length ? `: ${w.join("; ")}` : ""}`);
 const a = aiNoticeProblems(html);
 check(canRunLive(html) && !a.length, `the page can start a live run and says "${AI_NOTICE.en}"${a.length ? `: ${a.join("; ")}` : ""}`);
-const notice = `<span class="vc-tag vc-tag--feature ai-notice"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>${AI_NOTICE.en}</span>`;
+const notice = `<span class="vc-tag vc-tag--feature"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>${AI_NOTICE.en}</span>`;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-check(new RegExp(`id="start" data-vc-live>[\\s\\S]{0,160}</button>\\s*${esc(notice)}`).test(html), "the AI notice stands in a lilac tag right beside Start agent, which can start a live run");
-check(new RegExp(`id="start-live" data-vc-live>[\\s\\S]{0,160}</button>\\s*${esc(notice)}`).test(html), "and beside the live card's own start button");
+check(new RegExp(`id="run-live" data-vc-live>[\\s\\S]{0,160}</button>\\s*${esc(notice)}`).test(html), "the AI notice stands in a tag right beside Run it live, which opens the live run");
+check(new RegExp(`${esc(notice)}\\s*<button[^>]*id="live-start" data-vc-live disabled>`).test(html), "and right beside the live dialog's own start button, which stays disabled until you agree");
 const r = recordIdProblems(html, ids);
 check(!r.length, `the page as written shows no record id${r.length ? `: ${r.join("; ")}` : ""}`);
-check(/<html lang="en-GB">/.test(html), 'the page is marked lang="en-GB"');
-const header = (html.match(/<header class="app-header">[\s\S]*?<\/header>/) || [""])[0];
-check(/<span class="vc-tag vc-tag--lg mode-tag"[^>]*><span id="mode-text">SIMULATION<\/span><\/span>/.test(header) && /"LIVE"/.test(read("js/shell.js")), "the header says SIMULATION, or LIVE during a live run, in capitals");
-const strip = (html.match(/<\/header>\s*<div class="intro">([\s\S]*?)<\/div>\s*<nav/) || [])[1] || "";
-check(/<p class="intro-text">[^<]{20,180}fictional[^<]*<\/p>/.test(strip) && /class="vc-byline"/.test(strip), "one sentence under the header says what the prototype does and that its data is fictional, beside the byline");
+check(/<html lang="en-GB"[ >]/.test(html), 'the page is marked lang="en-GB"');
+const header = (html.match(/<header class="vc-header">[\s\S]*?<\/header>/) || [""])[0];
+check(/<span class="vc-tag vc-tag--lg" id="mode-tag"[^>]*><span id="mode-text">SIMULATION<\/span><\/span>/.test(header) && /"LIVE"/.test(read("js/shell.js")), "the header says SIMULATION, or LIVE during a live run, in capitals");
+const head = (html.match(/<section class="vc-screen__head"[\s\S]*?<\/section>/) || [""])[0];
+const foot = (html.match(/<footer class="vc-screen__foot">([\s\S]*?)<\/footer>/) || [])[1] || "";
+check(/<h1 class="vc-claim"[^>]*>[^<]{10,120}<mark>[^<]+<\/mark>[^<]*<\/h1>\s*<p>[^<]{20,180}fictional[^<]*<\/p>/.test(head), "the claim, with its figure marked, and one sentence under it saying what the prototype does and that its data is fictional");
+check(/class="vc-byline"/.test(foot) && /<\/footer>\s*(<!--[\s\S]*?-->\s*)?<div id="boot"/.test(html), "the byline stands at the end of the screen, in its footer");
 check((html.match(/class="vc-byline"/g) || []).length === 1, "the page carries one byline");
 
 // ---- every sentence the presenter writes, for the six cases along every decision path ----------------
@@ -119,7 +122,11 @@ const rr = recordIdProblems(page(sentences), ids);
 check(!rr.length, `and show names, not record ids${rr.length ? `: ${rr.slice(0, 5).join("; ")}` : ""}`);
 
 // ---- the docs ---------------------------------------------------------------------------------------
-for (const f of ["README.md", "DEMO_SCRIPT.md", "tests/README.md"]) {
+const tokensLight = JSON.parse(read("vici/dist/tokens.json")).light;
+control(designMdProblems(read("DESIGN.md").replace(/point: "#[0-9a-f]+"/, 'point: "#123456"'), tokensLight).length > 0, "control: designMdProblems catches a colour in DESIGN.md that is not Vici's token");
+const dm = designMdProblems(read("DESIGN.md"), tokensLight);
+check(!dm.length, `DESIGN.md names its colours after Vici 2.0's light tokens, with their values${dm.length ? `: ${dm.join("; ")}` : ""}`);
+for (const f of ["README.md", "DEMO_SCRIPT.md", "DESIGN.md", "tests/README.md"]) {
   const md = read(f).replace(/```[\s\S]*?```/g, " ").replace(/`[^`]*`/g, " ");
   const wd = writingProblems(page(md.split(/\n\s*\n/)));
   check(!wd.length, `${f} keeps Vici's writing rules${wd.length ? `: ${wd.join("; ")}` : ""}`);
@@ -139,7 +146,8 @@ check(!differ.length, `every file in vici/ is ViciDesign's (${path.relative(APP_
 
 // vici/ holds exactly the files its README lists, and everything the stylesheet loads.
 const listed = [...note.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]);
-const glob = (g) => new RegExp(`^${g.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")}$`);
+// "*" stands for one name, "**" for any depth of folders and names.
+const glob = (g) => new RegExp(`^${g.split("**").map((part) => part.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")).join(".*")}$`);
 const unlisted = files.filter((f) => f !== "README.md" && !listed.some((g) => glob(g).test(f)));
 const absent = listed.filter((g) => !files.some((f) => glob(g).test(f)));
 check(listed.length && !unlisted.length && !absent.length, `vici/ holds exactly the ${listed.length} entries its README lists${unlisted.length ? `; not listed: ${unlisted.join(", ")}` : ""}${absent.length ? `; missing: ${absent.join(", ")}` : ""}`);

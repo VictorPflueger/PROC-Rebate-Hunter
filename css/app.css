@@ -32,6 +32,9 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 /* A step's title takes the focus when the step changes, so a screen reader reads it; no ring on a heading. */
 #claim:focus, #main:focus { outline: none; }
 .vc-figures .vc-stat__value { white-space: nowrap; }
+/* A figure that changed shows its old value above the new one, not beside it, so the figures keep their width
+   and the claim keeps its lines after a decision. */
+.vc-figures .vc-stat__was { display: block; width: fit-content; line-height: 1.2; }
 
 .panel { min-width: 0; }
 .panel > .vc-exhibit { margin: 0; }
@@ -65,7 +68,7 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .race-period { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-variant-numeric: tabular-nums; }
 .race-bar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--vc-space-1); min-width: 0; padding-top: 1.6rem; }
 .race-track { position: relative; display: flex; height: 2rem; background: var(--vc-bg-subtle); border: 1px solid var(--vc-border); }
-.seg { position: relative; display: flex; align-items: center; min-width: 0; height: 100%; overflow: hidden; background: var(--vc-data-rest); color: var(--vc-neutral-on-solid); box-shadow: inset -2px 0 0 var(--vc-bg); }
+.seg { position: relative; display: flex; align-items: center; min-width: 0; height: 100%; overflow: hidden; background: var(--vc-data-rest); color: var(--vc-text); box-shadow: inset -2px 0 0 var(--vc-bg); }
 .seg--missed { background: var(--vc-data-point); color: var(--vc-on-accent); }
 .seg--assumed { background: repeating-linear-gradient(135deg, var(--vc-data-rest) 0 5px, var(--vc-bg-subtle) 5px 9px); }
 .seg--assumed .seg-name { display: none; }
@@ -117,7 +120,7 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .fig-label { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-semibold); }
 .fig-value { font-family: var(--vc-font-display); font-size: var(--vc-font-size-3xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fig-note { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); text-wrap: pretty; }
-.fig[data-tone="estimate"] { border-top-color: var(--vc-info-border); }
+.fig[data-tone="estimate"] { border-top-color: var(--vc-info-solid); }
 .fig[data-tone="estimate"] .fig-value { color: var(--vc-info-text); text-decoration: line-through; text-decoration-thickness: 2px; }
 .fig[data-tone="affected"] { border-top-color: var(--vc-data-point); }
 .fig[data-tone="affected"] .fig-value { color: var(--vc-point); }
@@ -126,7 +129,7 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .options { display: grid; gap: var(--vc-space-1); margin: 0; padding: 0; list-style: none; }
 .option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--vc-space-1) var(--vc-space-3); margin: 0; padding: var(--vc-space-1) var(--vc-space-3); border: 1px solid var(--vc-border); }
 .option::before { content: none; }
-.option[data-recommended="true"] { border-color: var(--vc-info-border); }
+.option[data-recommended="true"] { border-color: var(--vc-info-solid); }
 .option[data-state="approved"] { background: var(--vc-surface-selected); border: 2px solid var(--vc-accent); }
 .option:is([data-state="rejected"], [data-state="passed"]) { border-color: var(--vc-border-subtle); }
 .option:is([data-state="rejected"], [data-state="passed"]) :is(.option-title, .option-figs strong) { color: var(--vc-text-muted); font-weight: var(--vc-weight-regular); }
@@ -148,7 +151,7 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 
 /* Prepare: drafted by the agent (info), approved by you (ink on the highlight). */
 .drafts { display: grid; gap: var(--vc-space-2); margin: 0; padding: 0; list-style: none; }
-.draft { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--vc-space-2); margin: 0; padding: var(--vc-space-2) var(--vc-space-2) var(--vc-space-2) var(--vc-space-3); border: 1px solid var(--vc-info-border); }
+.draft { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--vc-space-2); margin: 0; padding: var(--vc-space-2) var(--vc-space-2) var(--vc-space-2) var(--vc-space-3); border: 1px solid var(--vc-info-solid); }
 .draft::before { content: none; }
 .draft > .vc-icon { margin-top: 3px; color: var(--vc-info-text); }
 .draft-what { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }

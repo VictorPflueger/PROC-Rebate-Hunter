@@ -11,48 +11,46 @@ export const NAME = "Rebate Hunter";
  * a control's border, a bar) 3:1 (WCAG 2.2, 1.4.3 and 1.4.11). Tokens are Vici's, without "--vc-".
  */
 export const COLOUR_PAIRS = [
-  // The threshold race: its card (surface), its track (bg), the segments on the track.
-  ["Race: what the year-end report counted, on the track", "neutral-solid", "bg", "mark"],
-  ["Race: what it missed, on the track", "danger-solid", "bg", "mark"],
-  ["Race: a look-alike counted as a what-if, on the track", "feature-solid", "bg", "mark"],
-  ["Race: an account's name on what was counted", "neutral-on-solid", "neutral-solid", "text"],
-  ["Race: an account's name on what was missed", "danger-on-solid", "danger-solid", "text"],
+  // The threshold race: its card (surface), its track (bg-subtle), the segments on the track.
+  ["Race: what the year-end report counted, on the track", "data-rest", "bg-subtle", "mark"],
+  ["Race: what it missed, on the track", "data-point", "bg-subtle", "mark"],
+  ["Race: counted against missed, side by side", "data-rest", "data-point", "mark"],
+  ["Race: an account's name on what was counted", "text", "data-rest", "text"],
+  ["Race: an account's name on what was missed", "on-accent", "data-point", "text"],
   ["Race: a rebate tier's line, on the card", "text-muted", "surface", "mark"],
   ["Race: a tier reached, its line, on the card", "text", "surface", "mark"],
   ["Race: a tier's threshold and rate", "text-muted", "surface", "text"],
-  ["Race: the first estimate's mark, on the track", "feature-text", "bg", "mark"],
-  ["Race: the first estimate's label", "feature-text", "feature-bg", "text"],
-  ["Race: the bar's total, on its label", "text", "surface", "text"],
-  ["Race: what the report missed, the line under the bar", "danger-text", "surface", "text"],
-  ["Race: a year's rebate owed", "danger-text", "surface", "text"],
-  ["Race: a year's rebate still at risk", "warning-text", "surface", "text"],
-  ["Race: a year's rebate claimed by the option approved", "success-text", "surface", "text"],
+  ["Race: the first estimate's mark, on the track", "info-text", "bg-subtle", "mark"],
+  ["Race: the first estimate's label", "info-text", "info-bg", "text"],
+  ["Race: the bar's total, on its label", "text", "bg", "text"],
+  ["Race: what a year is worth, the figure at stake", "point", "surface", "text"],
   ["Race: what a year is worth, the small print", "text-muted", "surface", "text"],
   // Who belongs: the members table on its card.
-  ["Members: an account the report counts, its hexagon", "neutral-solid", "surface", "mark"],
-  ["Members: an account the report misses, its hexagon", "danger-solid", "surface", "mark"],
-  ["Members: a look-alike in another group, its hexagon", "border-strong", "surface", "mark"],
-  ["Members: missed, in the report's column", "danger-text", "surface", "text"],
+  ["Members: an account the report counts, its swatch", "data-rest", "surface", "mark"],
+  ["Members: an account the report misses, its swatch", "data-point", "surface", "mark"],
+  ["Members: a look-alike in another group, its outline", "border-strong", "surface", "mark"],
+  ["Members: missed, in the report's column", "point", "surface", "text"],
   ["Members: named in the tip, its tag", "info-text", "info-bg", "text"],
   // The story: the figures at Calculate, the options, the drafts, the bar that asks.
-  ["Calculate: the first estimate, struck through", "feature-text", "feature-bg", "text"],
-  ["Calculate: the verified count", "danger-text", "danger-bg", "text"],
-  ["Calculate: the notes under both, on their tints", "text", "feature-bg", "text"],
-  ["Propose: the option approved, on its tint", "on-accent-soft", "accent-soft", "text"],
+  ["Calculate: the first estimate, struck through", "info-text", "bg-subtle", "text"],
+  ["Calculate: the verified count", "point", "bg-subtle", "text"],
+  ["Calculate: the notes under both", "text-muted", "bg-subtle", "text"],
+  ["Calculate: the first estimate's rule", "info-solid", "bg-subtle", "mark"],
+  ["Propose: the recommended option's frame", "info-solid", "surface", "mark"],
+  ["Prepare: a draft waiting, its frame", "info-solid", "surface", "mark"],
+  ["Calculate: the verified count's rule", "data-point", "bg-subtle", "mark"],
+  ["Propose: the option approved, on its tint", "text", "surface-selected", "text"],
   ["Propose: the option approved, its frame", "accent", "surface", "mark"],
-  ["Propose: the recommended option's letter", "feature-text", "feature-bg", "text"],
-  ["Propose: an option not chosen", "text-muted", "bg", "text"],
-  ["Prepare: a draft approved, on its tint", "on-accent-soft", "accent-soft", "text"],
-  ["The bar that asks: your turn, on its tint", "on-accent-soft", "accent-soft", "text"],
-  ["The bar that asks: its frame", "accent", "surface", "mark"],
-  ["The bar while the agent works, on lilac", "text", "feature-bg", "text"],
-  ["The bar while Play reads: the seconds left", "text-muted", "bg", "text"],
-  ["The bar while Play reads: the line that fills", "accent", "bg", "mark"],
-  // The key figures on their tints.
-  ["A key figure lost if nobody acts: its label and note", "text", "danger-bg", "text"],
-  ["A key figure at risk: its label and note", "text", "warning-bg", "text"],
-  ["A key figure settled: its label and note", "text", "success-bg", "text"],
-  ["The decision clock once you decide", "on-accent-soft", "accent-soft", "text"]
+  ["Propose: the approved option's letter", "on-accent", "accent", "text"],
+  ["Propose: an option's letter", "text", "bg-subtle", "text"],
+  ["Propose: an option not chosen", "text-muted", "surface", "text"],
+  ["Prepare: a draft approved, on its tint", "text", "surface-selected", "text"],
+  ["Prepare: a draft's icon", "info-text", "surface", "mark"],
+  ["The agent's summary on its tint", "text", "info-bg", "text"],
+  ["The bar while the agent works, its title", "info-text", "surface", "text"],
+  // The key figures.
+  ["A key figure: the marked figure", "point", "surface", "text"],
+  ["A key figure: its label and note", "text-muted", "surface", "text"]
 ];
 
 /**
@@ -60,62 +58,63 @@ export const COLOUR_PAIRS = [
  * The test reports how far apart they stay under colour-vision deficiency; it does not fail on them.
  */
 export const SEPARATIONS = [
-  ["Race: counted (neutral) vs missed (danger)", "neutral-solid", "danger-solid"],
-  ["Race: a what-if account (lilac) vs missed (danger)", "feature-solid", "danger-solid"]
+  ["Race: counted (data at rest) vs missed (the point)", "data-rest", "data-point"],
+  ["Race: the first estimate (info) vs missed (the point)", "info-text", "data-point"]
 ];
 
 /**
  * The hexagon test's tour of the app (tests/hexagon.mjs): the guide, every step of the lead case, its
- * decision and drafts, the end, the case menu and the Start dialog. The page has just been opened, so
- * the guide opens by itself. visit(name, { settle }) checks the page as it is, settle ms (250) after the step.
+ * decision and drafts, the end, the case menu and the live-run dialog. The page has just been opened, so
+ * the guide opens on start. visit(name, { settle }) checks the page as it is, settle ms (250) after the step.
  */
 export async function hexagonTour(page, visit) {
   await page.waitForSelector('html[data-boot="ready"]', { timeout: 20000 });
   await page.waitForSelector("dialog.vc-guide[open]", { timeout: 10000 });
-  await visit("the guide, opened by itself");
+  await visit("the guide, opened on start");
   await page.click("dialog.vc-guide .vc-guide__rail .vc-step__button >> nth=-1");
   await visit("the guide's talk track");
   await page.keyboard.press("Escape");
-  await page.waitForSelector("dialog.vc-guide[open]", { state: "detached", timeout: 5000 }).catch(() => {});
-  await page.click("#play");
+  await page.waitForFunction(() => !document.querySelector("dialog.vc-guide")?.open, null, { timeout: 5000 }).catch(() => {});
   for (const [i, id] of ["spot", "check", "calculate", "propose"].entries()) {
     await page.click(`#steps .vc-step:nth-child(${i + 1}) .vc-step__button`);
     await visit(`step ${i + 1}, ${id}`);
   }
   await page.click("#move button.vc-attention");
+  await visit("step 4, decided");
+  await page.click("#move button.vc-attention");
   await page.waitForFunction(() => document.querySelector("#steps .vc-step--current")?.dataset.step === "prepare", null, { timeout: 15000 });
   await visit("step 5, the drafts waiting");
   await page.click("#move button.vc-attention");
-  await page.waitForFunction(() => /^Done\./.test(document.querySelector("#move")?.innerText || ""), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#move-title")?.textContent.trim() === "Done", null, { timeout: 15000 });
   await page.evaluate(() => document.querySelectorAll("#story details").forEach((d) => { d.open = true; }));
   await visit("the end, the summary and the log open");
-  await page.click("#scenario-button");
+  await page.click("#case-button");
   await visit("the case menu");
   await page.keyboard.press("Escape");
-  await page.click("#start");
-  await page.waitForSelector("#start-dialog[open]", { timeout: 5000 });
-  await visit("Start agent: simulation or live run");
+  await page.click("#run-live");
+  await page.waitForSelector("#live[open]", { timeout: 5000 });
+  await visit("the live-run dialog");
   await page.keyboard.press("Escape");
 }
 
 /**
  * The page icon (tests/page-icon.mjs): the icon and kind of this prototype's card on Victor's website
- * (VictorPflueger/VIP, data/prototypes.js), the colour of that kind's cell (Vici's lilac for a
- * prototype), and favicon.svg exactly: the card's cell drawn for small sizes.
+ * (VictorPflueger/VIP, data/prototypes.js), and favicon.svg exactly: that icon, as Vici 2.0 draws it,
+ * on the merlot tile of Vici's own favicon, drawn for small sizes. Vici 2.0 has no hexagon cell; the
+ * band and the loading screen show the icon itself beside the name.
  */
 export const PAGE_ICON = {
   icon: "search",
   kind: "prototype",
-  tone: "lilac",
-  favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 103.92">
-  <!-- Rebate Hunter's page icon: Vici's search icon in a lilac hexagon cell, the same as its card
-       on Victor Pflüger's website (icon and kind: VictorPflueger/VIP, data/prototypes.js). Vici's
-       lilac 100 (#f2e9fd) and lilac 900 (#372544); the icon is drawn larger and bolder
-       than on the card so that it still reads at 16 px. -->
-  <polygon points="120,51.96 90,103.92 30,103.92 0,51.96 30,0 90,0" fill="#f2e9fd"/>
-  <g transform="translate(18 9.96) scale(3.5)" fill="none" stroke="#372544" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M17 10.4 L13.7 16.12 L7.1 16.12 L3.8 10.4 L7.1 4.68 L13.7 4.68 Z"/>
-    <path d="M15.4 15 L20.2 19.8"/>
+  path: "M3.5 3.5 H15.5 V15.5 H3.5 Z M15.5 15.5 L20.5 20.5",
+  favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- Rebate Hunter's page icon: Vici 2.0's search icon, the icon of its card on Victor Pflüger's
+       website (VictorPflueger/VIP, data/prototypes.js), on the merlot tile of Vici's own favicon
+       (#250010, its icon in cream #f3ebe7). Drawn larger and bolder than in the band so that it
+       still reads at 16 px. -->
+  <path d="M0 0H120V120H0Z" fill="#250010"/>
+  <g transform="translate(7.2 7.2) scale(4.4)" fill="none" stroke="#f3ebe7" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M3.5 3.5 H15.5 V15.5 H3.5 Z M15.5 15.5 L20.5 20.5"/>
   </g>
 </svg>
 `

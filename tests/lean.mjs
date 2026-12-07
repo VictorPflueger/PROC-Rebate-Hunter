@@ -1,4 +1,4 @@
-// The limits that keep 8.0.0 lean, in Node: what the cut list removed stays out, every module is used,
+// The limits that keep the presenter lean (8.0.0 on), in Node: what the cut list removed stays out, every module is used,
 // one stylesheet of the app's own, the page connects to the model API alone and loads nothing from
 // another site, and the docs stay short.
 //   cut      no control bar (Live sweep, a model choice, ×1/×2/×4, Abort, Reset, Diagnostics), no console,
@@ -7,7 +7,8 @@
 //            or from tools/check_world.mjs
 //   page     one stylesheet of the app (css/app.css) after Vici's; scripts and styles from this site;
 //            connect-src https://api.anthropic.com and nothing else; no link to the repository
-//   docs     README.md at most 900 words, DEMO_SCRIPT.md at most 700, tests/README.md; no other document
+//   docs     README.md at most 900 words, DEMO_SCRIPT.md at most 700, DESIGN.md, tests/README.md and the
+//            rebuild's history/; no other document
 // Usage: node tests/lean.mjs
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -72,8 +73,10 @@ check(demo <= 700, `DEMO_SCRIPT.md has ${demo} words (at most 700)`);
 const docs = [];
 const walk = (d) => { for (const e of readdirSync(path.join(APP_ROOT, d), { withFileTypes: true })) { if ([".git", "vici", "node_modules"].includes(e.name)) continue; const r = path.join(d, e.name); if (e.isDirectory()) walk(r); else if (e.name.endsWith(".md")) docs.push(path.normalize(r)); } };
 walk(".");
-const extra = docs.filter((f) => !["README.md", "DEMO_SCRIPT.md", "tests/README.md"].includes(f));
-check(!extra.length, `the documents are README.md, DEMO_SCRIPT.md and tests/README.md${extra.length ? `; also ${extra.join(", ")}` : ""}`);
+// 9.0.0 adds DESIGN.md (the design system's record, as Vici asks) and history/ (the rebuild's gates and the
+// map from the 1.x markup to 2.0, kept as its evidence).
+const extra = docs.filter((f) => !["README.md", "DEMO_SCRIPT.md", "DESIGN.md", "tests/README.md"].includes(f) && !f.startsWith(`history${path.sep}`));
+check(!extra.length, `the documents are README.md, DEMO_SCRIPT.md, DESIGN.md, tests/README.md and history/${extra.length ? `; also ${extra.join(", ")}` : ""}`);
 
 for (const [ok, what] of results) console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
 const failed = results.filter(([ok]) => !ok).length;
