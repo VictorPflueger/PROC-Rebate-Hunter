@@ -57,7 +57,7 @@ const bar = (p) => p.evaluate(() => {
     buttons: [...m.querySelectorAll("button")].map((b) => ({ text: b.innerText.trim(), primary: !/vc-button--(secondary|ghost|outline|danger)/.test(b.className), attention: b.classList.contains("vc-attention") }))
   };
 });
-/** On a desk the exhibits scroll inside the body, which ends above the bar; at Propose every option and the exhibit's source line stand above it. */
+/** On a desk the exhibits scroll inside the body, which ends above the bar; at Propose every option and the exhibit's source line stand above it, at Prepare every draft. */
 const aboveBar = (p) => p.evaluate(() => {
   const out = [];
   const top = document.querySelector("#move").getBoundingClientRect().top;
@@ -66,6 +66,9 @@ const aboveBar = (p) => p.evaluate(() => {
   const opts = [...document.querySelectorAll(".option")];
   const low = opts.filter((o) => o.getBoundingClientRect().bottom > top + 1);
   if (opts.length && low.length) out.push(`${low.length} of ${opts.length} options under the bar (${low.map((o) => o.dataset.option).join(", ")})`);
+  const drafts = [...document.querySelectorAll(".draft")].filter((d) => d.getClientRects().length);
+  const under = drafts.filter((d) => d.getBoundingClientRect().bottom > top + 1);
+  if (drafts.length && under.length) out.push(`${under.length} of ${drafts.length} drafts under the bar`);
   const source = opts.length ? opts[0].closest("figure")?.querySelector(".vc-exhibit__source") : null;
   if (source && source.getBoundingClientRect().bottom > top + 1) out.push(`the options' source line under the bar (${Math.round(source.getBoundingClientRect().bottom)} > ${Math.round(top)})`);
   return out;
@@ -209,11 +212,18 @@ if (run("turn")) {
   for (const sc of SCENARIOS) {
     const p = await openApp(browser, BASE, { query: `?guide=0&case=${slug(sc)}&step=propose` });
     if ((await current(p)) !== "propose") problems.push(`${sc.short}: ?step=propose shows ${await current(p)}`);
-    else await expectTurn(p, `${sc.short}, the decision`);
+    else {
+      await expectTurn(p, `${sc.short}, the decision`);
+      await p.click("#move button.vc-attention");
+      await p.waitForTimeout(600);
+      await p.click("#move button.vc-attention");
+      await waitStep(p, "prepare").catch(() => problems.push(`${sc.short}: Next did not lead to Prepare`));
+      await expectTurn(p, `${sc.short}, the drafts`);
+    }
     if (p.errors.length) problems.push(`${sc.short}: ${p.errors.join(" | ")}`);
     await p.context().close();
   }
-  result("turn", problems, `Your turn with one primary action and vc-attention at the decision, after it (it stays) and at the drafts, the end, and at the decision of ${SCENARIOS.length} cases`);
+  result("turn", problems, `Your turn with one primary action and vc-attention at the decision, after it (it stays) and at the drafts, the end, and at the decision and the drafts of ${SCENARIOS.length} cases`);
 }
 
 // ---- cases: every decision path ------------------------------------------------------------------------

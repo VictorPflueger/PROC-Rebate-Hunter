@@ -173,11 +173,12 @@ export function story({ model, scenario, run, mode = "simulation" }) {
     claim: !decided ? { text: "The drafts follow your decision", mark: null }
       : !nDrafts ? { text: "The agent drafts what your decision allows", mark: null }
         : open ? { text: `${open} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`, mark: `${open} ${open === 1 ? "draft" : "drafts"}` }
-          : { text: `${approvedN} of ${nDrafts} drafts approved, nothing sent`, mark: `${approvedN} of ${nDrafts}` },
+          : nDrafts === 1 ? { text: `${approvedN ? "The draft" : "No draft"} approved, nothing sent`, mark: approvedN ? "The draft" : "No draft" }
+            : { text: `${approvedN} of ${nDrafts} drafts approved, nothing sent`, mark: `${approvedN} of ${nDrafts}` },
     caption: decided ? "The agent's drafts, each waiting for a person" : "No drafts yet",
     title: !decided ? "The drafts follow your decision" : !drafts.length ? "The agent is drafting" : open ? `${capital(count(open))} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`
       : `${approvedTitle(drafts)}, nothing sent`,
-    lead: !decided ? "Approve an option in step 4, and the agent drafts what it allows." : "The agent drafts only what your decision allows. Approving clears a draft for a person to send; nothing leaves this page.",
+    lead: !decided ? "Approve an option in step 4, and the agent drafts what it allows." : "Approving clears a draft for a person to send; nothing leaves this page.",
     card: decided ? { kind: "drafts", drafts, summary: run.summary && !open ? summaryOf(run.summary.markdown, drafts, say) : null } : { kind: "empty", text: "No decision yet: the agent drafts only for an option you approve." },
     stage: finding ? { kind: "race", title: `${who}'s years against the rebate tiers`, race: raceView(model, a.id, finding), basis: "verified", decision: decisionYears(decided, variant) } : pending
   });
@@ -191,7 +192,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   steps.forEach((s, i) => Object.assign(s, STEPS[i], { agent: agent(i), ready: ready(i), waits: waits[i], turn: waits[i] ? turns[i] : null }));
   // Once the drafts are there, they are the agent's words at Prepare; its note that it is drafting goes.
   if (drafts.length) steps[4].agent = steps[4].agent.filter((x) => x.kind === "notice");
-  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = pick ? `Approve option ${pick.letter} for ${eur(pick.response_cost_eur)}, or another option above.` : "Accept the loss, or reset the case.";
+  if (rec && !decided && run.rejected.includes(rec.id)) steps[3].turn = pick ? `Approve option ${pick.letter} for ${eur(pick.response_cost_eur)}, or another option above.` : "Accept the loss, or start this case again.";
   // While a tool runs the step says what Claude is doing; not while the page waits for the person.
   if (mode === "live" && run.working && !run.end && !waits.some(Boolean) && !/^ui_(propose_options|await_)/.test(run.working.name)) steps[Math.min(run.reached, 4)].working = STEPS[Math.min(run.reached, 4)].doing;
 

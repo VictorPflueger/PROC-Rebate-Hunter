@@ -16,6 +16,8 @@
 .vc-screen__body { --vc-screen-split: minmax(0, 7fr) minmax(0, 5fr); }
 /* At the decision the options take more of the width, so all four, doing nothing included, show above the bar. */
 body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) minmax(0, 1fr); }
+/* At the drafts the agent's column holds what waits for you, so it takes the wider share and every draft shows above the bar. */
+body[data-step="prepare"] .vc-screen__body { --vc-screen-split: minmax(0, 1fr) minmax(0, 2fr); }
 
 .head-text { min-width: 0; }
 .relation { margin: var(--vc-space-1) 0 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
@@ -44,6 +46,8 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .panel { min-width: 0; }
 .panel > .vc-exhibit { margin: 0; }
 .stage-body, .story-card { display: grid; gap: var(--vc-space-3); min-width: 0; }
+/* The drafts sit close under their tag, so three of them still stand above the bar on a laptop. */
+.story-card:has(> .drafts-bar) { gap: var(--vc-space-1); }
 .story-card:empty { display: none; }
 .story-lead { margin: 0; color: var(--vc-text-muted); text-wrap: pretty; }
 .card blockquote { margin: 0; padding-inline-start: var(--vc-space-3); border-left: 2px solid var(--vc-border); font-family: var(--vc-font-text); font-size: var(--vc-font-size-md); line-height: var(--vc-leading-normal); }
@@ -157,8 +161,8 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 .option-tag { display: inline-flex; align-items: center; gap: var(--vc-space-1); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-semibold); white-space: nowrap; }
 
 /* Prepare: drafted by the agent (info), approved by you (ink on the highlight). */
-.drafts { display: grid; gap: var(--vc-space-2); margin: 0; padding: 0; list-style: none; }
-.draft { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--vc-space-2); margin: 0; padding: var(--vc-space-2) var(--vc-space-2) var(--vc-space-2) var(--vc-space-3); border: 1px solid var(--vc-info-solid); }
+.drafts { display: grid; gap: var(--vc-space-1); margin: 0; padding: 0; list-style: none; }
+.draft { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--vc-space-2); margin: 0; padding: var(--vc-space-1) var(--vc-space-2) var(--vc-space-1) var(--vc-space-3); border: 1px solid var(--vc-info-solid); }
 .draft::before { content: none; }
 .draft > .vc-icon { margin-top: 3px; color: var(--vc-info-text); }
 .draft-what { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }

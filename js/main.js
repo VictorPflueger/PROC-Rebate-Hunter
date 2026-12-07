@@ -187,7 +187,8 @@ function start() {
       const pick = open.find((o) => o.recommended) || open.slice().sort((p, q) => p.total_cost_eur - q.total_cost_eur)[0] || null;
       return { tone: "move", text: here.turn, actions: [pick
         ? { id: "approve-option", label: `Approve option ${pick.letter}`, icon: "check", attention: "now", onClick: () => decide(pick.id, "approved") }
-        : { id: "accept-loss", label: "Accept the loss", icon: "check", attention: "now", onClick: () => decide("baseline", "approved") }] };
+        : { id: "accept-loss", label: "Accept the loss", icon: "check", attention: "now", onClick: () => decide("baseline", "approved") },
+        pick ? null : { id: "again", label: "Start this case again", icon: "refresh", kind: "secondary", onClick: () => openCase(S.scenario) }].filter(Boolean) };
     }
     if (here.waits && here.id === "prepare") {
       const drafts = run.drafts;

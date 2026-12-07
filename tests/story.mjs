@@ -172,7 +172,12 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   assert.match(after.steps[3].claim.text, /^You approved option A: €2\.14M to claim$/, "approval says to claim, not claimed");
   assert.equal(after.kpis.deadline.value, "In time");
   assert.equal(after.kpis.stake.note, "left with option A");
-  ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time");
+  for (const sc of SCENARIOS) {
+    const all = JSON.stringify(story({ model, scenario: sc, run: digest(await playHeadless(SIM_RUNS[sc.id], sc.id)), mode: "simulation" }).steps);
+    assert.doesNotMatch(all, /€\d[\d.,]*m\b/, `${sc.short}: millions written €50M, as everywhere on the page`);
+    assert.doesNotMatch(all, /€\d+\.00M\b/, `${sc.short}: no €48.00M`);
+  }
+  ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time; millions read €50M in every case");
 }
 
 // ---- cost: the live-run estimate -------------------------------------------------------------------

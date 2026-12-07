@@ -110,6 +110,8 @@ export function plain(text, { model, letters = {} } = {}) {
   // Dates as people write them, and the page's own words for where the drafts wait.
   s = s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, mo, d) => new Date(`${y}-${mo}-${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace(/\bSept\b/, "Sep"));
   s = s.replace(/\bin the Outbox\b/g, "in step 5").replace(/\b(?:the )?Outbox\b/g, "step 5");
+  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m or €48.00M.
+  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M");
   return s.replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([.,;:])/g, "$1");
 }
 
