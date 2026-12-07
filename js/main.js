@@ -15,6 +15,7 @@ import { createSimulationPlayer } from "./simulation.js";
 import { getModel } from "./world.js";
 import { digest, STEP_IDS } from "./run.js";
 import { story, STEPS, caseList, slugOf } from "./story.js";
+import { writeOut } from "./glossary.js";
 import { renderStep } from "./view.js";
 import { cents, eur, eurSpend, count } from "./plain.js";
 import { MODELS, DEFAULT_MODEL, UI } from "./config.js";
@@ -219,6 +220,8 @@ function start() {
   function drawMove() {
     const m = moveFor();
     shell.setMove({ ...m, title: m.title || "Your turn", actions: m.actions.map((a) => ({ ...a, attention: !!a.attention })) });
+    // Every short form written out where it first appears on the step: the claim, the exhibits, then the bar.
+    writeOut([document.querySelector(".vc-screen__head"), document.querySelector(".vc-screen__body"), $("move")]);
     const want = m.actions.find((a) => a.attention);
     const button = document.querySelector("#move [data-attention]");
     if (!button || !want) return;

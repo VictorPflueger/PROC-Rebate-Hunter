@@ -37,6 +37,10 @@ export function caseList(scenarios) {
   return scenarios.map((s) => ({ slug: slugOf(s), title: s.title, short: s.short, hint: ABOUT[s.id] || s.category }));
 }
 
+/** A country in words, not its code: "Germany", not "DE" (Vici: short forms). */
+const REGIONS = new Intl.DisplayNames(["en-GB"], { type: "region" });
+const country = (code) => { try { return code ? REGIONS.of(code) : ""; } catch { return code; } };
+
 /** A group's or a supplier's name in one breath: "Apex Holding", without the country in brackets. */
 const bare = (name) => String(name || "").replace(/\s*\([A-Z]{2}\)$/, "");
 
@@ -70,7 +74,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
     : shown.rebate_shown_eur > 0 ? `it found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`
       : `it counted ${eurSpend(ay.total_eur)} for the closed year and filed no claim`;
   const reportClaim = !shown.listed ? { text: `The year-end report lists ${a.short} only from ${eurSpend(info.report_min_eur)}`, mark: eurSpend(info.report_min_eur) }
-    : shown.rebate_shown_eur > 0 ? { text: `The year-end report found ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)} and claimed nothing more`, mark: eurSpend(ay.total_eur) }
+    : shown.rebate_shown_eur > 0 ? { text: `The year-end report claimed only ${shown.tier_shown_pct} % on ${eurSpend(ay.total_eur)}`, mark: eurSpend(ay.total_eur) }
       : { text: `The year-end report counted ${eurSpend(ay.total_eur)} and filed no claim`, mark: eurSpend(ay.total_eur) };
   steps.push({
     title: scenario.title,
@@ -91,8 +95,8 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   steps.push({
     title: alert ? say(alert.title) : `Who belongs to ${who}?`,
     claim: !members.length ? { text: `The agent checks who belongs to ${who}`, mark: null }
-      : missed.length ? { text: `${who} has ${plural(missed.length, "account")} the report never counted`, mark: plural(missed.length, "account") }
-        : { text: `${plural(lookalikes.length, "look-alike")} of ${who} ${lookalikes.length === 1 ? "belongs to another group" : "belong to other groups"}`, mark: plural(lookalikes.length, "look-alike") },
+      : missed.length ? { text: `${who} has ${missed.length} uncounted ${missed.length === 1 ? "account" : "accounts"}`, mark: `${missed.length} uncounted ${missed.length === 1 ? "account" : "accounts"}` }
+        : { text: `${plural(lookalikes.length, "look-alike")} of ${who} ${lookalikes.length === 1 ? "belongs elsewhere" : "belong elsewhere"}`, mark: plural(lookalikes.length, "look-alike") },
     caption: alert ? say(alert.title) : "The agent checks the register",
     lead: "Only the subscription register can join an account to a group; a similar name never does. A second, independent source confirms each company it adds.",
     card: alert ? { kind: "alert", what_if: alert.basis === "what_if", summary: say(alert.summary), sources: sourcesOf(run, alert, say) } : (run.calls.some((c) => c.step === 1) ? null : pending),
@@ -259,7 +263,7 @@ function membersOf(model, a, run, finding) {
     const spend = finding?.members?.find((m) => m.vendor_id === x.id)?.spend_eur?.AY ?? null;
     const cc = model.companyCodes.get(v.company_code);
     return {
-      id: x.id, name: shortName(v.name), nick: names[i], status: x.status, place: [v.city, v.country].filter(Boolean).join(", "), billsTo: cc?.short || null,
+      id: x.id, name: shortName(v.name), nick: names[i], status: x.status, place: [v.city, country(v.country)].filter(Boolean).join(", "), billsTo: cc?.short || null,
       since: reg?.relation === "acquired" && reg.since ? reg.since : null, currency: v.currency, spend
     };
   }).sort((p, q) => (p.status === "linked" ? 0 : 1) - (q.status === "linked" ? 0 : 1));

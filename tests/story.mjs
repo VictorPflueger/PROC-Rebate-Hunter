@@ -111,7 +111,7 @@ for (const sc of SCENARIOS) {
       assert.doesNotMatch(words, ID, `${where}, ${s.id}: a record id on screen`);
       assert.doesNotMatch(words, BROKEN, `${where}, ${s.id}: broken words`);
       assert.ok(s.claim && s.claim.text && s.claim.mark && s.claim.text.includes(s.claim.mark), `${where}, ${s.id}: a claim with its figure marked (${JSON.stringify(s.claim)})`);
-      assert.ok(s.claim.text.length <= 64, `${where}, ${s.id}: the claim stays short, two lines at most at 1280 px (${s.claim.text.length} characters)`);
+      assert.ok(s.claim.text.length <= 56, `${where}, ${s.id}: the claim stays short, two lines at most at 1280 px (${s.claim.text.length} characters)`);
       assert.ok(s.caption && s.caption.length <= 90, `${where}, ${s.id}: a caption for the exhibit (${s.caption})`);
       if (s.turn) assert.ok(s.turn.length <= 75, `${where}, ${s.id}: the decision bar asks in 75 characters at most (${s.turn.length}: ${s.turn})`);
       assert.equal(s.read, undefined, `${where}, ${s.id}: no reading time, nothing advances by itself`);

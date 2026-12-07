@@ -32,6 +32,11 @@ body[data-step="propose"] .vc-screen__body { --vc-screen-split: minmax(0, 2fr) m
 /* A step's title takes the focus when the step changes, so a screen reader reads it; no ring on a heading. */
 #claim:focus, #main:focus { outline: none; }
 .vc-figures .vc-stat__value { white-space: nowrap; }
+/* Narrower than a projector's 1280 px, the claim takes the whole width and the key figures stand under it, so
+   the claim keeps to two lines. */
+@media (max-width: 74.99em) and (min-width: 48em) {
+  .vc-screen__head { grid-template-columns: minmax(0, 1fr); row-gap: var(--vc-space-3); }
+}
 /* A figure that changed shows its old value above the new one, not beside it, so the figures keep their width
    and the claim keeps its lines after a decision. */
 .vc-figures .vc-stat__was { display: block; width: fit-content; line-height: 1.2; }

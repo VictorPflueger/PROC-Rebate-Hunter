@@ -152,8 +152,8 @@ function race(s) {
   // Near the right end of the scale a label goes to the left of its mark, so it stays inside the track.
   const end = (x, from = 80) => pct(x) > from;
   const rows = r.rows.map((row) => {
-    const segs = row.segments.map((g) => h("span", { class: `seg seg--${g.kind}`, style: `width:${at(g.eur)}`, title: `${g.name}: ${eurSpend(g.eur)}` },
-      h("span", { class: "seg-name" }, g.name)));
+    const segs = row.segments.map((g) => h("span", { class: `seg seg--${g.kind}`, style: `width:${at(g.eur)}` },
+      h("span", { class: "seg-name" }, compact(g.name))));
     const tiersEl = row.tiers.map((t) => h("span", { class: `race-tier${t.reached ? " race-tier--reached" : ""}${end(t.from_eur) ? " race-tier--end" : ""}`, style: `left:${at(t.from_eur)}`, "aria-hidden": "true" },
       h("span", { class: "race-tier-label" }, `${eurSpend(t.from_eur)} · ${t.rate_pct} %`)));
     const first = s.first && s.first.year === row.year ? h("span", { class: "race-first", style: `left:${at(s.first.spend)}`, "aria-hidden": "true" }, h("span", { class: "race-first-label" }, `first estimate ${eurSpend(s.first.spend)}`)) : null;
@@ -208,6 +208,9 @@ function ariaRow(row, out) {
   const missed = row.segments.filter((g) => g.kind !== "counted").reduce((n, g) => n + g.eur, 0);
   return `${row.label}: ${eurSpend(row.total_eur)}${missed ? `, of which the report counted ${eurSpend(counted)} and missed ${eurSpend(missed)}` : ""}; tiers ${row.tiers.map((t) => `${t.rate_pct} % from ${eurSpend(t.from_eur)}`).join(", ")}. ${out.big}, ${out.small.join(", ")}.`;
 }
+
+/** A name short enough for a segment, without its region or legal form: the line under the bar gives it whole. */
+const compact = (name) => String(name || "").replace(/\s+(?:EMEA|GmbH|Ltd\.?|Inc\.?|AG|SE|S\.A\.|plc|SAS)$/, "");
 
 /**
  * Names inside the race's segments show only where they fit, and a kind of account (counted, missed) is
@@ -297,7 +300,7 @@ function draft(d, act) {
     icon(d.type === "posting" ? "receipt" : d.type === "memo" ? "memo" : "mail"),
     h("div", { class: "draft-what" },
       h("p", { class: "draft-to" }, `${d.kind} to ${d.to}`),
-      h("details", {}, h("summary", { class: "draft-subject", title: d.subject }, d.subject), h("pre", {}, d.body))),
+      h("details", {}, h("summary", { class: "draft-subject" }, d.subject), h("pre", {}, d.body))),
     status);
 }
 
