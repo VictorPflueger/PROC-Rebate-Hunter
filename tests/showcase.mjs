@@ -273,7 +273,7 @@ if (run("keeps")) {
   const p = await openApp(browser, BASE, { query: "?guide=0&step=calculate" });
   const race = await p.evaluate(() => [...document.querySelectorAll(".race .race-row")].map((r) => ({ text: r.innerText.replace(/\s+/g, " "), counted: r.querySelectorAll(".seg--counted").length, missed: r.querySelectorAll(".seg--missed").length, tiers: r.querySelectorAll(".race-tier").length, first: r.querySelectorAll(".race-first").length })));
   const closed = race.find((r) => /Closed year/.test(r.text));
-  if (!closed || closed.counted !== 2 || closed.missed !== 3 || closed.tiers !== 1 || closed.first !== 1 || !/€52\.4M/.test(closed.text) || !/€1,048,000/.test(closed.text)) problems.push(`the closed year's race reads ${JSON.stringify(closed)}`);
+  if (!closed || closed.counted !== 2 || closed.missed !== 3 || closed.tiers !== 1 || closed.first !== 1 || !/€52\.4M/.test(closed.text) || !/€1\.05M owed/.test(closed.text)) problems.push(`the closed year's race reads ${JSON.stringify(closed)}`);
   const live = await p.evaluate(() => [...document.querySelectorAll("[data-vc-live]")].map((el) => ({ id: el.id, notice: [...el.parentElement.children].some((x) => x.matches(".vc-tag--feature") && /You are interacting with an AI system/.test(x.textContent)) })));
   if (live.length < 2 || live.some((l) => !l.notice)) problems.push(`live controls and their notices: ${JSON.stringify(live)}`);
   await p.click("#steps .vc-step:nth-child(4) .vc-step__button");

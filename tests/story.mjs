@@ -26,7 +26,7 @@ globalThis.REFERENCE_CASES = REFERENCE_CASES;
 const mod = (p) => import(pathToFileURL(path.join(APP_ROOT, p)).href);
 const { getModel } = await mod("js/world.js");
 const { simulateRebate } = await mod("js/rebate.js");
-const { plain, eur, nicknames } = await mod("js/plain.js");
+const { plain, eur, nicknames, millions } = await mod("js/plain.js");
 const { digest, estimates, STEP_IDS } = await mod("js/run.js");
 const { story, slugOf, caseList } = await mod("js/story.js");
 const { playHeadless } = await mod("js/headless.js");
@@ -172,10 +172,17 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   assert.match(after.steps[3].claim.text, /^You approved option A: €2\.14M to claim$/, "approval says to claim, not claimed");
   assert.equal(after.kpis.deadline.value, "In time");
   assert.equal(after.kpis.stake.note, "left with option A");
+  assert.equal(millions("no (lists Apex only from €5,000,000)"), "no (lists Apex only from €5M)");
+  assert.equal(millions("€1,048,000 and €740,130"), "€1.05M and €740,130");
   for (const sc of SCENARIOS) {
     const all = JSON.stringify(story({ model, scenario: sc, run: digest(await playHeadless(SIM_RUNS[sc.id], sc.id)), mode: "simulation" }).steps);
     assert.doesNotMatch(all, /€\d[\d.,]*m\b/, `${sc.short}: millions written €50M, as everywhere on the page`);
-    assert.doesNotMatch(all, /€\d+\.00M\b/, `${sc.short}: no €48.00M`);
+    assert.doesNotMatch(all, /€\d+\.\d?0M\b/, `${sc.short}: no €48.00M or €52.40M`);
+    const steps = JSON.parse(all);
+    for (const d of steps[4].card?.drafts || []) { d.body = ""; d.subject = ""; }
+    // The report's own line, "lists Apex only from €5,000,000", is written out by the view (millions()).
+    const hit = JSON.stringify(steps).replace(/"listed_text":"[^"]*"/g, "").match(/.{80}€\d{1,3}(?:,\d{3}){2,}(?![\d,]).{40}/);
+    assert.ok(!hit, `${sc.short}: a million and more reads €1.05M outside the letters: ${hit?.[0]}`);
   }
   ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time; millions read €50M in every case");
 }

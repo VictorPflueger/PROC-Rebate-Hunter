@@ -5,7 +5,7 @@
 // result; the race is drawn from board_data.js's raceView. Vici's info colour marks what the agent wrote,
 // estimated or drafted; the one point of each exhibit is what the year-end report missed.
 
-import { eur, eurFull, eurSpend, plural } from "./plain.js";
+import { eur, eurSpend, money, millions, plural } from "./plain.js";
 import { dateWithYear } from "./format.js";
 
 const $ = (id) => document.getElementById(id);
@@ -185,21 +185,21 @@ function outcome(row, s) {
   const by = row.deadline_day >= 0 ? `claim within ${plural(row.deadline_day, "day")}` : "the claim window has closed";
   if (o.mode === "report") {
     if (o.pending) return { tone: "muted", big: "Not run yet", small: ["the report runs when the year ends"] };
-    if (!o.listed) return { tone: "muted", big: "No claim", small: [String(o.listed_text).replace(/^no \(/, "the report ").replace(/\)$/, "")] };
-    if (o.rebate_shown_eur > 0) return { tone: "muted", big: eurFull(o.rebate_shown_eur), small: [`${o.tier_shown_pct} % shown by the report`] };
+    if (!o.listed) return { tone: "muted", big: "No claim", small: [millions(o.listed_text).replace(/^no \(/, "the report ").replace(/\)$/, "")] };
+    if (o.rebate_shown_eur > 0) return { tone: "muted", big: money(o.rebate_shown_eur), small: [`${o.tier_shown_pct} % shown by the report`] };
     return { tone: "muted", big: "No claim", small: [`below ${eurSpend(row.tiers[0]?.from_eur || 0)} as counted`] };
   }
   const d = s.decision;
   if (d && o.open_eur > 0.5) {
-    if (d.kind === "accepted") return { tone: "affected", big: eurFull(o.open_eur), small: ["you accepted the loss"] };
+    if (d.kind === "accepted") return { tone: "affected", big: money(o.open_eur), small: ["you accepted the loss"] };
     const c = d.years?.[row.year];
-    if (c) return { tone: "resolved", big: eurFull(c.eur), small: [`${d.label} approved`, `${c.via}, cash after ${plural(c.day, "day")}`] };
-    return { tone: "at_risk", big: eurFull(o.open_eur), small: [`still lost with ${d.label.replace(/^Option/, "option")}`] };
+    if (c) return { tone: "resolved", big: money(c.eur), small: [`${d.label} approved`, `${c.via}, cash after ${plural(c.day, "day")}`] };
+    return { tone: "at_risk", big: money(o.open_eur), small: [`still lost with ${d.label.replace(/^Option/, "option")}`] };
   }
-  if (o.status === "open") return { tone: "affected", big: eurFull(o.open_eur), small: [o.credited_eur > 0.5 ? `owed beyond the ${eurFull(o.credited_eur)} credited` : `owed: ${row.tier_pct} % of ${eurSpend(row.total_eur)}`, by] };
-  if (o.status === "projected") return { tone: "at_risk", big: eurFull(o.open_eur), small: [`projected: ${row.tier_pct} % of ${eurSpend(row.total_eur)}`, "slips the same way"] };
+  if (o.status === "open") return { tone: "affected", big: money(o.open_eur), small: [o.credited_eur > 0.5 ? `owed beyond the ${money(o.credited_eur)} credited` : `owed: ${row.tier_pct} % of ${eurSpend(row.total_eur)}`, by] };
+  if (o.status === "projected") return { tone: "at_risk", big: money(o.open_eur), small: [`projected: ${row.tier_pct} % of ${eurSpend(row.total_eur)}`, "slips the same way"] };
   if (o.status === "settled") return { tone: "resolved", big: "Settled", small: ["nothing open"] };
-  if (o.status === "expired") return { tone: "muted", big: eurFull(o.open_eur), small: ["lapsed: the window closed"] };
+  if (o.status === "expired") return { tone: "muted", big: money(o.open_eur), small: ["lapsed: the window closed"] };
   return { tone: "muted", big: "No rebate", small: [`below ${eurSpend(row.tiers[0]?.from_eur || 0)}`] };
 }
 

@@ -6,7 +6,7 @@
 import { estimates, STEP_IDS } from "./run.js";
 import { raceView, agreementSummary, shortName } from "./board_data.js";
 import { claimDeadline } from "./world.js";
-import { eur, eurFull, eurSpend, plain, liveWords, list, nicknames, plural, count, capital, days } from "./plain.js";
+import { eur, money, millions, eurSpend, plain, liveWords, list, nicknames, plural, count, capital, days } from "./plain.js";
 
 /** The steps as the talk track names them: what each will do (next) and what the agent does in it (doing). */
 export const STEPS = [
@@ -60,7 +60,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   const decided = run.decision ? (run.decision.option_id === "baseline" ? { id: "baseline", letter: null, title: "Do nothing" } : opts?.options.find((o) => o.id === run.decision.option_id) || null) : null;
   const variant = decided && finding ? finding.variants?.find((v) => v.variant_id === decided.id) || null : null;
   const agent = (i) => [
-    ...run.narration.filter((m) => m.step === i).map((m) => ({ kind: "said", text: say(m.text) })),
+    ...run.narration.filter((m) => m.step === i).map((m) => ({ kind: "said", text: millions(say(m.text)) })),
     ...run.notices.filter((n) => n.step === i && mode === "live").map((n) => ({ kind: "notice", level: n.level, text: liveWords(say(n.text)) }))
   ];
   const pending = run.end ? { kind: "empty", text: "The run stopped before this step." } : { kind: "wait" };
@@ -121,7 +121,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   }
   if (finding) {
     figs.push({ label: corrected ? "Verified count" : "At stake", value: eur(stake), tone: "affected",
-      note: dueYear ? `${eurSpend(dueYear.spend_eur)} in ${yearName(due)}: ${dueYear.tier_pct} % is ${eurFull(dueYear.owed_eur)}${dueYear.credited_by_supplier_eur > 0.5 ? `, ${eurFull(dueYear.credited_by_supplier_eur)} already credited` : ""}. The claim lapses in ${days(dueYear.claim_deadline_day)}${cy && cy.open_eur > 0.5 && due !== "CY" ? `, and this year's ${eur(cy.open_eur)} slips the same way` : ""}.` : "" });
+      note: dueYear ? `${eurSpend(dueYear.spend_eur)} in ${yearName(due)}: ${dueYear.tier_pct} % is ${money(dueYear.owed_eur)}${dueYear.credited_by_supplier_eur > 0.5 ? `, ${money(dueYear.credited_by_supplier_eur)} already credited` : ""}. The claim lapses in ${days(dueYear.claim_deadline_day)}${cy && cy.open_eur > 0.5 && due !== "CY" ? `, and this year's ${eur(cy.open_eur)} slips the same way` : ""}.` : "" });
   }
   steps.push({
     claim: !finding ? { text: "The engine counts what is owed", mark: null }
@@ -172,7 +172,7 @@ export function story({ model, scenario, run, mode = "simulation" }) {
   steps.push({
     claim: !decided ? { text: "The drafts follow your decision", mark: null }
       : !nDrafts ? { text: "The agent drafts what your decision allows", mark: null }
-        : open ? { text: `${open} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`, mark: `${open} ${open === 1 ? "draft" : "drafts"}` }
+        : open ? { text: `${capital(count(open))} ${open === 1 ? "draft waits" : "drafts wait"} for your approval`, mark: `${capital(count(open))} ${open === 1 ? "draft" : "drafts"}` }
           : nDrafts === 1 ? { text: `${approvedN ? "The draft" : "No draft"} approved, nothing sent`, mark: approvedN ? "The draft" : "No draft" }
             : { text: `${approvedN} of ${nDrafts} drafts approved, nothing sent`, mark: `${approvedN} of ${nDrafts}` },
     caption: decided ? "The agent's drafts, each waiting for a person" : "No drafts yet",

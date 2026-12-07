@@ -6,16 +6,21 @@ import { shortName } from "./board_data.js";
 
 const nf0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nfM = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
 /** €2.14M, €437,500, €17,100: millions with two decimals, smaller amounts to the euro. */
 export function eur(value) {
   const v = Number(value) || 0;
   const a = Math.abs(v);
   const sign = v < 0 ? "−" : "";
-  return a >= 1e6 ? `${sign}€${nf2.format(a / 1e6)}M` : `${sign}€${nf0.format(Math.round(a))}`;
+  return a >= 1e6 ? `${sign}€${nfM.format(a / 1e6)}M` : `${sign}€${nf0.format(Math.round(a))}`;
 }
 /** €1,048,000: every euro. */
 export const eurFull = (value) => `€${nf0.format(Math.round(Number(value) || 0))}`;
+/** On the exhibits a million and more reads as the claim writes it, €1.05M; below, every euro. Letters keep every euro. */
+export const money = (value) => (Math.abs(Number(value) || 0) >= 1e6 ? eur(value) : eurFull(value));
+/** "€5,000,000" in a sentence written as the page writes millions, "€5M". */
+export const millions = (text) => String(text).replace(/€(\d{1,3}(?:,\d{3}){2,})(?![\d,])/g, (all, n) => eur(Number(n.replace(/,/g, ""))));
 /** €52.4M, €50M: spend and thresholds, one decimal at most. */
 export const eurSpend = (value) => `€${(Number(value) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 1 })}M`;
 /** €0.21: small amounts with cents. */
@@ -110,8 +115,8 @@ export function plain(text, { model, letters = {} } = {}) {
   // Dates as people write them, and the page's own words for where the drafts wait.
   s = s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, mo, d) => new Date(`${y}-${mo}-${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace(/\bSept\b/, "Sep"));
   s = s.replace(/\bin the Outbox\b/g, "in step 5").replace(/\b(?:the )?Outbox\b/g, "step 5");
-  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m or €48.00M.
-  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M");
+  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m, €48.00M or €52.40M.
+  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M").replace(/(€\d+\.\d)0M\b/g, "$1M");
   return s.replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([.,;:])/g, "$1");
 }
 
