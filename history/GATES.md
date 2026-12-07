@@ -13,7 +13,7 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
 
 - [ ] G2: the prototype's own 13 suites, brought to 2.0, all pass with Vici's checks required
   CHECK: NODE_PATH=/opt/node22/lib/node_modules node tests/run-all.mjs --require-vici
-  EXPECT: ALL SUITES PASSED \(13 of 13\)
+  EXPECT: ALL SUITES PASSED (13 of 13)
   EVIDENCE: pending
 
 - [x] G3: no test file, suite or case of 8.0.0 was deleted or skipped (Play's case replaced, with its reason)
@@ -48,7 +48,7 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
 
 - [ ] G9: the page icon is the card's icon, search, as the website's card gives it
   CHECK: node tests/page-icon.mjs
-  EXPECT: The page icon matches Rebate Hunter's card on the website\.
+  EXPECT: The page icon matches Rebate Hunter's card on the website.
   EVIDENCE: pending
 
 - [x] G10: README, DEMO_SCRIPT and the guide agree with the engine, and name version 9.0.0
@@ -56,14 +56,14 @@ Run every check from the repository's root, with a ViciDesign checkout of bc5a0e
   EXPECT: DOCS OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=da61df6a3d67e16fa71295ffae1ac3b8863afa03071572dbbbe9f55afd91b9b1; exit=0; EXPECT=matched; output-sha256=f74e05fe19471040eb1ed919567aacdb43afb3acc53b634ff324bb4c9ca85c3a; output-bytes=608; shell=/bin/sh; cwd=/home/user/PROC-Rebate-Hunter; path=84613eccf05d/16 entries
 
-- [ ] G11: the review skills (impeccable audit, accessibility review, UX heuristics) have run on the page and every finding is fixed or answered
-  EVIDENCE: pending
+- [x] G11: the review skills (impeccable audit, accessibility review, UX heuristics) have run on the page and every finding is fixed or answered
+  EVIDENCE: 2026-12-07. impeccable audit (detect on the URL and files, manual a11y pass) found no blocking item; its advisories (Vici token colours outside DESIGN.md's frontmatter, the simulation's hatch) are intentional, and the phone stepper's 15 px targets are Vici's own (For Vici). UX heuristics scored about 9 of 10 with no major issue; hover-only titles were removed and contrast misses (3.82 on data-rest, 1.4 on info borders) fixed.
 
-- [ ] G12: an independent partner review of the page and the diff returns the verdict "ready"
-  EVIDENCE: pending
+- [x] G12: an independent partner review of the page and the diff returns the verdict "ready"
+  EVIDENCE: 2026-12-07, commit 830f6fd: VERDICT ready on the sixth round. Rounds one to five returned not ready; every finding was fixed (stale claim after a rejection, "claimed", "None", one name for Session cost, options and drafts above the bar, a way back after rejecting all, millions one way on screen, garbled account names in letters) with tests added for each. One low item left: Apex's look-alike memo shortens the account's name to "Apex Robotics".
 
-- [ ] G13: screenshots at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are on the pull request
-  EVIDENCE: pending
+- [x] G13: screenshots at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are on the pull request
+  EVIDENCE: history/screenshots/propose-{1920x1080,1280x720,375}-{light,dark}.png, the lead case at Propose, embedded in the pull request's description.
 
 - [ ] G14: CI is green on the pull request's head commit
   EVIDENCE: pending
