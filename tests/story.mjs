@@ -189,6 +189,27 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time; millions read €50M in every case");
 }
 
+// ---- letters: every text the scripts write reads cleanly once account numbers become names --------------
+{
+  const texts = [];
+  const walk = (x) => { if (typeof x === "string") { if (/\d{5}/.test(x)) texts.push(x); } else if (x && typeof x === "object") Object.values(x).forEach(walk); };
+  walk(SIM_RUNS);
+  let n = 0;
+  for (const t of texts) {
+    const out = plain(t, { model });
+    n += 1;
+    assert.doesNotMatch(out, /\b[Vv]endor the\b|\bthe the\b|\b(?:a|the|look-alike) the account/, `a garbled phrase: ${out.slice(0, 160)}`);
+    const twice = out.match(/\b([A-Z][\w-]+(?: [A-Z][\w-]+)+) \1\b/);
+    assert.ok(!twice, `a name twice in a row, "${twice?.[0]}": ${out.slice(0, 160)}`);
+    for (const list of out.match(/accounts of ([^.;:]+)/g) || []) {
+      const names = list.replace(/^accounts of /, "").split(/, | and /).map((x) => x.trim());
+      assert.equal(new Set(names).size, names.length, `the same name twice in one list: ${list}`);
+    }
+  }
+  assert.ok(n >= 10, `${n} script texts with account numbers`);
+  ok(`letters: ${n} script texts with account numbers read cleanly: no "Vendor the", no name twice, no list naming one account twice`);
+}
+
 // ---- cost: the live-run estimate -------------------------------------------------------------------
 {
   for (const sc of SCENARIOS) {

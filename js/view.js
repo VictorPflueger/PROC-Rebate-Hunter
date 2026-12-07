@@ -299,7 +299,7 @@ function draft(d, act) {
   return h("li", { class: "draft", dataset: { status: d.status } },
     icon(d.type === "posting" ? "receipt" : d.type === "memo" ? "memo" : "mail"),
     h("div", { class: "draft-what" },
-      h("p", { class: "draft-to" }, `${d.kind} to ${d.to}`),
+      h("p", { class: "draft-to" }, `${d.kind} to ${/^[A-Z][a-z]+ [a-z]/.test(d.to) ? d.to.charAt(0).toLowerCase() + d.to.slice(1) : d.to}`),
       h("details", {}, h("summary", { class: "draft-subject" }, d.subject), h("pre", {}, d.body))),
     status);
 }

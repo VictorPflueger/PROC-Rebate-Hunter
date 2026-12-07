@@ -49,7 +49,8 @@ export function nicknames(model, vendorIds) {
   return full.map((n, i) => {
     const clash = groups.has(first[i].toLowerCase()) || first.filter((f) => f === first[i]).length > 1;
     return clash ? n.split(/\s+/).slice(0, 2).join(" ") : first[i];
-  });
+  }).map((n, i, all) => (all.filter((x) => x === n).length <= 1 ? n
+    : all.filter((x, j) => full[j] === full[i]).length > 1 ? model.vendors.get(String(vendorIds[i]))?.name || full[i] : full[i]));
 }
 
 const YEARS = { AY: "the closed year", PY: "the previous year", CY: "this year" };
@@ -88,9 +89,18 @@ export function plain(text, { model, letters = {} } = {}) {
   // A name followed by its account number in brackets keeps the name only: "Splunk Software EMEA (10005)".
   s = s.replace(/\s?\((\d{5})\)/g, (all, id) => (isVendor(id) ? "" : all));
   // Lists of account numbers: "vendor accounts 10003, 10004 and 10005", "on 10003 Meraki, 10004 Acacia".
-  s = s.replace(/\b(?:vendor )?accounts? ((?:\d{5}(?:, | and )?)+)/g, (all, ids) => {
+  // "The look-alike account 40002", "a vendor account": the word before already says which, so no second "the".
+  const article = (str, at) => (/\b(?:the|a|an|its|their|look-alike)\s+$/i.test(str.slice(Math.max(0, at - 20), at)) ? "" : "the ");
+  // Account numbers with their names after them, "vendor accounts 20001 Microsoft Deutschland GmbH and 20002
+  // Activision Blizzard Germany": the names stay as written, the numbers go (below).
+  s = s.replace(/\b([Vv]endor )?(accounts?) (?=(\d{5}) [A-Z])/g, (all, vendor, word, id, at, str) => {
+    if (!isVendor(id)) return all;
+    const out = `${article(str, at)}${word} of `;
+    return vendor && vendor[0] === "V" ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+  });
+  s = s.replace(/\b(?:vendor )?accounts? ((?:\d{5}(?:, | and )?)+)/g, (all, ids, at, str) => {
     const found = ids.match(/\d{5}/g).filter(isVendor);
-    return found.length ? `${found.length === 1 ? "the account of" : "the accounts of"} ${list(nicknames(m, found))} ` : all;
+    return found.length ? `${article(str, at)}${found.length === 1 ? "account of" : "accounts of"} ${list(nicknames(m, found))} ` : all;
   }).replace(/ +([.,;:])/g, "$1").replace(/ {2,}/g, " ");
   s = s.replace(/^(\s*[-•]\s*)(\d{5}) /gm, (all, lead, id) => (isVendor(id) ? lead : all));
   s = s.replace(/\b(Vendor:\s*)(\d{5}) /g, (all, lead, id) => (isVendor(id) ? lead : all));
