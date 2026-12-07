@@ -174,14 +174,16 @@ ok(`paths: ${screens} screens of ${SCENARIOS.length} cases on every decision pat
   assert.equal(after.kpis.stake.note, "left with option A");
   assert.equal(millions("no (lists Apex only from €5,000,000)"), "no (lists Apex only from €5M)");
   assert.equal(millions("€1,048,000 and €740,130"), "€1.05M and €740,130");
+  assert.equal(millions("owes €1,020,000, 2 % of €51M"), "owes €1.02M, 2 % of €51M");
   for (const sc of SCENARIOS) {
     const all = JSON.stringify(story({ model, scenario: sc, run: digest(await playHeadless(SIM_RUNS[sc.id], sc.id)), mode: "simulation" }).steps);
     assert.doesNotMatch(all, /€\d[\d.,]*m\b/, `${sc.short}: millions written €50M, as everywhere on the page`);
-    assert.doesNotMatch(all, /€\d+\.\d?0M\b/, `${sc.short}: no €48.00M or €52.40M`);
+    assert.doesNotMatch(all, /€\d+\.\d?0M\b|€\d{2,}\.\d{2}M\b/, `${sc.short}: no €48.00M, €52.40M or €24.67M`);
+    assert.doesNotMatch(all.replace(/"body":"[^"]*"/g, ""), /\boutbox\b/i, `${sc.short}: the page calls the outbox step 5`);
     const steps = JSON.parse(all);
     for (const d of steps[4].card?.drafts || []) { d.body = ""; d.subject = ""; }
     // The report's own line, "lists Apex only from €5,000,000", is written out by the view (millions()).
-    const hit = JSON.stringify(steps).replace(/"listed_text":"[^"]*"/g, "").match(/.{80}€\d{1,3}(?:,\d{3}){2,}(?![\d,]).{40}/);
+    const hit = JSON.stringify(steps).replace(/"listed_text":"[^"]*"/g, "").match(/.{80}€\d{1,3}(?:,\d{3}){2,}(?!\d|,\d).{40}/);
     assert.ok(!hit, `${sc.short}: a million and more reads €1.05M outside the letters: ${hit?.[0]}`);
   }
   ok("words: a rejection moves the claim and the bar to the next option; an approval reads to claim, and the deadline reads In time; millions read €50M in every case");

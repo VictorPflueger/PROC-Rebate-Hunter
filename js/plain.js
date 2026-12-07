@@ -20,7 +20,7 @@ export const eurFull = (value) => `€${nf0.format(Math.round(Number(value) || 0
 /** On the exhibits a million and more reads as the claim writes it, €1.05M; below, every euro. Letters keep every euro. */
 export const money = (value) => (Math.abs(Number(value) || 0) >= 1e6 ? eur(value) : eurFull(value));
 /** "€5,000,000" in a sentence written as the page writes millions, "€5M". */
-export const millions = (text) => String(text).replace(/€(\d{1,3}(?:,\d{3}){2,})(?![\d,])/g, (all, n) => eur(Number(n.replace(/,/g, ""))));
+export const millions = (text) => String(text).replace(/€(\d{1,3}(?:,\d{3}){2,})(?!\d|,\d)/g, (all, n) => eur(Number(n.replace(/,/g, ""))));
 /** €52.4M, €50M: spend and thresholds, one decimal at most. */
 export const eurSpend = (value) => `€${(Number(value) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 1 })}M`;
 /** €0.21: small amounts with cents. */
@@ -114,9 +114,11 @@ export function plain(text, { model, letters = {} } = {}) {
   s = s.replace(/\b([Tt]he )?(AY|PY|CY)\b(?!\.)/g, (all, the, y) => (the ? `${the}${YEARS[y].replace(/^the /, "")}` : YEARS[y]));
   // Dates as people write them, and the page's own words for where the drafts wait.
   s = s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, mo, d) => new Date(`${y}-${mo}-${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace(/\bSept\b/, "Sep"));
-  s = s.replace(/\bin the Outbox\b/g, "in step 5").replace(/\b(?:the )?Outbox\b/g, "step 5");
-  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m, €48.00M or €52.40M.
-  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M").replace(/(€\d+\.\d)0M\b/g, "$1M");
+  s = s.replace(/\bin the Outbox\b/gi, "in step 5").replace(/\b(?:the )?Outbox\b/gi, "step 5");
+  // Millions as the page writes them, €50M, wherever the case's own words wrote €50m, €48.00M, €52.40M or €24.67M.
+  s = s.replace(/€(\d+(?:\.\d+)?)m\b/g, "€$1M").replace(/(€\d+)\.0+M\b/g, "$1M").replace(/(€\d+\.\d)0M\b/g, "$1M")
+    // Spend of €10M and more to one decimal, as the exhibits write it: €24.67M reads €24.7M.
+    .replace(/€(\d{2,}\.\d{2})M\b/g, (a, n) => eurSpend(Number(n) * 1e6));
   return s.replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([.,;:])/g, "$1");
 }
 
